@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- Every theme, and every subject in it with a page that indexes itself
+    (spine.subjects_that_index, the count the subjects sitemap reads). -#}
+{% block content %}
+<article class="ms glossary2">
+ <div>
+<header class="page-head">
+  <div class="kicker">The record</div>
+  <h1>Subjects</h1>
+</header>
+<p>{{ "{:,}".format(n_subjects) }} subjects under {{ themes|length }} themes,
+each with {{ floor }} entries or more.</p>
+<p class="related-row">{% for t in themes %}<a href="#{{ t.root.tag_id }}">{{ t.root.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+
+{% for t in themes %}
+<h2 id="{{ t.root.tag_id }}"><a href="/tag/{{ t.root.tag_id }}">{{ t.root.label }}</a></h2>
+<p class="muted"><span class="mono">{{ "{:,}".format(t.root.n) }}</span> entries.</p>
+{% if t.subjects %}
+<table class="data-table index-stack">
+  <caption class="visually-hidden">Subjects under {{ t.root.label }}, with their entries</caption>
+  <thead><tr><th scope="col">Subject</th><th scope="col" class="fam-n">Entries</th></tr></thead>
+  <tbody>
+  {% for s in t.subjects %}
+    <tr><th scope="row"><a href="/tag/{{ s.tag_id }}">{{ s.label[:1]|upper }}{{ s.label[1:] }}</a></th>
+      <td class="fam-n" data-label="Entries">{{ "{:,}".format(s.n) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endfor %}
+
+<p class="muted">An entry's page also shows the headings its volume's editors
+filed it under.</p>
+ </div>
+</article>
+{% endblock %}

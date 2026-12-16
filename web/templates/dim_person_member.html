@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE OF THE PEOPLE A SHARED RECORD CAN HOLD: every entry dated inside this
+    lifespan window, an inclusive view of the shared record, never a partition. -#}
+{% block content %}
+<article class="ms pmember2">
+ <div>
+
+  <header class="page-head">
+    {{ macros.crumbs([('People', '/people'), ((per['display_name'] or per['canonical_name']) | whole_name, '')]) }}
+    <div class="kicker"><a href="/person/{{ per['slug'] }}">{{ (per['display_name'] or per['canonical_name']) | whole_name }}</a> · one of {{ n_members }} people this record may hold</div>
+    <h1>{{ m.label or (per['display_name'] or per['canonical_name']) | whole_name }}</h1>
+    <p class="deck">{% if m.from_year or m.to_year %}<span class="mono">{{ m.from_year or '?' }} to {{ m.to_year or '?' }}</span>, {% endif %}{{ m.evidence | plain_dashes }}</p>
+    {{ macros.person_subnav(per['slug'], '') }}
+  </header>
+
+  <p class="caveat">Every entry of the shared record dated within this
+  person's lifespan is listed; an inclusive view, not a partition.
+  {% if attr.solid %}<strong>{{ attr.solid }}</strong> fall in years only this lifespan covers;{% endif %}
+  {% if attr.ambiguous %}<strong>{{ attr.ambiguous }}</strong> fall in years another member's lifespan also covers and are marked so;{% endif %}
+  undated entries stay on the shared page. Nothing here is asserted: the
+  windows come from the evidence above, and the shared record remains the
+  authority.</p>
+
+  {% if entries %}
+  <div class="list-head"><span class="list-count"><b>{{ "{:,}".format(entries | length) }}</b> dated entries inside this window</span></div>
+  <div id="entries">
+    {% for e in entries %}
+    <article class="result">
+      <div class="yr">{{ (e.entry_date or '')[:4] or '-' }}</div>
+      <div class="tx">{{ macros.entry_line(e) }} <span class="n">{{ e.preview }}…</span></div>
+      {% if e.also_fits %}<div class="badges"><span class="tagb also" title="This year also falls inside: {{ e.also_fits | join('; ') }}">also fits {{ e.also_fits | length }} other{{ 's' if e.also_fits | length != 1 }}</span></div>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="note">No dated entries fall inside this lifespan window.</p>
+  {% endif %}
+
+  <div class="page-foot">
+    {{ macros.report_problem('person', per['slug']) }}
+  </div>
+ </div>
+</article>
+{% endblock %}

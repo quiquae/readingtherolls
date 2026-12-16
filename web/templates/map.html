@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- THE CORPUS ON THE MAP: every located place, religious houses drawn apart.
+    Self-hosted MapLibre under the strict CSP; the server-rendered data island
+    #map-places carries the points (id, name, slug, lat, lon, n, relig, conf)
+    and the script falls back to /api/places.json if it is empty. -#}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('/static/vendor/maplibre-gl.css') }}">
+<script src="{{ asset('/static/vendor/maplibre-gl.js') }}" defer></script>
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<article class="ms map2">
+ <div>
+
+  <header class="page-head">
+    <div class="kicker">Geography</div>
+    <h1>The rolls on the map</h1>
+    <p class="deck"><b>{{ "{:,}".format(n_places or 0) }}</b>{% if n_all_places and n_all_places > (n_places or 0) %} of the <b>{{ "{:,}".format(n_all_places) }}</b> places the rolls name have been located{% else %} located places{% endif %}, each circle sized by how often the place appears.</p>
+    {{ macros.family_tabs('places', 'map') }}
+  </header>
+
+  <p>Every place the calendars name that we have been able to locate, where
+  letters were sealed and the people, manors and <strong>religious houses</strong>
+  they concern. Monastic houses, cathedrals and hospitals are drawn apart. Click
+  any point for its page.</p>
+
+  <div class="data-caveat" role="note">
+    <strong>A located sample, not a gazetteer.</strong> Only places with
+    coordinates are plotted. Coordinates come from the OS gazetteer, the printed
+    indexes and Wikidata, and every pin says in one word how it was made:
+    <strong>exact</strong> (something named this place), <strong>inferred</strong>
+    (a name matched, or the editors' cross-reference gave a neighbourhood rather
+    than a point) or <strong>uncertain</strong> (a different word matched, or the
+    rolls put the place in a realm the dot is not in). Click any pin for its word.
+    Uncertain pins are hidden below until you ask for them.
+  </div>
+
+  <div class="map-filters" role="group" aria-label="Map filters">
+    <label><input type="checkbox" id="mv-relig-only"> religious houses only</label>
+    <label><input type="checkbox" id="mv-heatmap"> heatmap (density)</label>
+    <label><input type="checkbox" id="mv-hidelow" checked> hide uncertain pins</label>
+  </div>
+  {{ macros.map_overlays('mv', note='Reference layers:') }}
+
+  <div class="map-legend" aria-hidden="true">
+    <span class="key"><span class="dot dot-place"></span> place of the rolls</span>
+    <span class="key"><span class="dot dot-relig"></span> religious house (abbey, priory, minster, friary, hospital)</span>
+    <span class="key">circle size = entries</span>
+  </div>
+
+  <div class="map-wrap">
+    <div id="mapview" class="map map-large map-fullbleed" role="img"
+         aria-label="Map of located places named in the royal record calendars, religious houses distinguished"></div>
+    <span class="map-watermark">readingtherolls</span>
+  </div>
+  <noscript><p class="note">The map needs JavaScript. Browse the same places as a
+  list under <a href="/places">Places</a> and <a href="/counties">Counties</a>.</p></noscript>
+
+  <script type="application/json" id="map-places">{{ places_json | default('null') | safe }}</script>
+
+  <p class="why">Religious houses are identified by name (Abbey, Priory, Minster,
+  Friars, Nunnery, Hospital, Preceptory) and, where a coordinate came from
+  Wikidata, by its description (so "Oseney" or "Spalding", houses the corpus
+  names only by their place, are caught too). See
+  <a href="/about#data-quality">method</a>.</p>
+ </div>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset('/static/js/map_page.js') }}" defer></script>
+{% endblock %}

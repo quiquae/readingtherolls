@@ -1,0 +1,22 @@
+{#- The tab bar for the WHERE pages, written once.
+
+    /people, /families and /titles have carried `macros.people_subnav` for a
+    while; /places and /counties, which are the same kind of thing for the
+    other half of the corpus, carried nothing, so a reader who found the
+    counties had to go back through /browse to reach the map. "i want the
+    browse by people/place/etc stuff a bitmore organized" (2026-08-11).
+
+    Same markup and same rules as people_subnav: no arrows, four tabs of one
+    thing, and the bold one says which you are on.
+
+    IT LIVES HERE AND NOT IN _macros.html only because that file was being
+    edited by somebody else at the time. It is the same kind of macro and
+    belongs beside its twin; folding it in is a one-line move whenever that
+    file is free. -#}
+{% macro places_subnav(here) -%}
+<p class="subnav">
+  {%- if here == 'places' %}<strong>Places</strong>{% else %}<a href="/places">Places</a>{% endif %},
+  {% if here == 'counties' %}<strong>Counties</strong>{% else %}<a href="/counties">Counties</a>{% endif %},
+  {% if here == 'map' %}<strong>Map</strong>{% else %}<a href="/map">Map</a>{% endif %}
+</p>
+{%- endmacro %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+
+{#
+  THE DESK: the one page on this site that is about the reader rather than the
+  archive. Crumbs name its parent as the site itself, because it belongs to no
+  family: it has no siblings to tab between, which is why this is the only page
+  head with crumbs and no tab row.
+
+  EVERY LIST HERE IS EMPTY AS SERVED. The trail, the searches and their counts
+  live in the reader's own browser and never reach us, so the server has
+  nothing to render and says so in each section's own words. web/static/js/desk.js
+  fills them in. With scripting off this page is the empty state plus the
+  explanation, which is the honest version of a page whose content the server
+  has never seen.
+#}
+
+{% block content %}
+<article>
+
+  <header class="page-head">
+    {{ macros.crumbs([(site_name, '/'), ('Your desk', '')]) }}
+    <div class="kicker">Yours, not the archive's</div>
+    <h1>Your desk</h1>
+    <p class="deck">What you have been reading and what you have searched for,
+      so that coming back to a thread does not mean finding it again. This desk
+      is kept by your browser alone: nothing on it is sent to us, and no
+      account is involved.</p>
+  </header>
+
+  <section aria-labelledby="desk-trail-h">
+    <h2 id="desk-trail-h">Where you have been</h2>
+    <div data-desk="trail">
+      <p class="muted">Nothing here yet. Open a record, a person or a place and
+        it will be waiting on this page next time you look.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="desk-searches-h">
+    <h2 id="desk-searches-h">What you have searched for</h2>
+    <div data-desk="searches">
+      <p class="muted">No searches yet. Every search you run is listed here as
+        a link that runs it again, with the filters you had set.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="desk-what-h">
+    <h2 id="desk-what-h">What this is, and what it is not</h2>
+    <p>The archive has shelves; you have a desk. This page holds the last
+      fifteen records you opened and the last ten searches you ran, in the
+      order you last saw them.</p>
+    <p><b>It lives in this browser and nowhere else.</b> That means it follows
+      you between tabs and survives closing them, and it does <b>not</b> follow
+      you to another computer, another browser, or a private window. Clearing
+      your browser's site data clears it. We never see it: there is no account,
+      no session and no record of it on our side.</p>
+    <p>Pages about the site itself, this one included, are left off the trail.
+      So are the admin pages. The trail is meant to be a record of where you
+      were working, which a list full of <a href="/about">About</a> is not.</p>
+    <p class="muted">Pressing <b>/</b> anywhere on the site puts the cursor in
+      the search box.</p>
+    <p><button type="button" class="btn" data-desk-clear>Empty the desk</button></p>
+  </section>
+
+</article>
+{% endblock %}

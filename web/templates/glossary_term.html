@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE ACT.
+
+    THE DEFINITION IS THE FIRST THING AND NOTHING PRECEDES IT. That is the
+    one piece of answer-engine mechanics worth designing around: ChatGPT,
+    Perplexity and Google's AI Overviews all read the opening sentence or
+    two of a section to decide whether it answers the question, and move on
+    if it turns out to be scene-setting. So there is no introduction here,
+    no "in the medieval period...", and the h1 is followed immediately by
+    the sentence that answers "what is a recognisance". -#}
+{% block content %}
+<article class="ms glossaryterm2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Help', '/help'), ('Glossary', '/glossary'), (t.label, '')]) }}
+    <div class="kicker">{% if t.authority == 'papal' %}An act of the pope{% elif t.authority == 'record' %}Not a kind of act{% else %}An act of the English crown{% endif %}</div>
+    <h1>{{ t.label }}</h1>
+  </header>
+
+<p class="lede">{{ t.short }}</p>
+
+{% if t.long %}
+<p>{{ t.long }}</p>
+{% endif %}
+
+{#- THE MEASURED HALF. Whatever the sentence above claims, this is what the
+    corpus actually holds, and it is the part of the page that cannot be
+    wrong about itself. -#}
+{% if n %}
+<h2>In this corpus</h2>
+<p><strong>{{ "{:,}".format(n) }}</strong>
+  entr{{ 'y' if n == 1 else 'ies' }} {{ 'is' if n == 1 else 'are' }} labelled
+  {{ t.label }}{% if span %}, spanning <strong>{{ span }}</strong>{% endif %}.</p>
+{% else %}
+<p class="muted">No entry in this corpus is currently labelled
+  {{ t.label }}.</p>
+{% endif %}
+
+{% if examples %}
+<h2>Entries to read</h2>
+<p class="muted">The earliest {{ examples | length }}, leaving out uncertain
+  dates.</p>
+<ol class="mini-list">
+  {% for e in examples %}
+  <li>{{ macros.entry_line(e, date=(e['entry_date'] or e['raw_date_text'] or 'Undated'), tail=(e['head'] or '')[:150] ~ ('…' if (e['head'] or '')|length > 150 else '')) }}</li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+{% if see %}
+<h2>Read next</h2>
+<ul class="start-list">
+  {%- for s in see %}
+  <li><a href="/glossary/{{ s.code }}">{{ s.label }}</a>
+    <span class="muted">{{ s.short }}</span></li>
+  {%- endfor %}
+</ul>
+{% endif %}
+
+{#- WHERE THIS CAME FROM, and where to go for more than a sentence. The
+    definitions here are written rather than read off the corpus, so the
+    page names an authority instead of implying it is one. -#}
+<h2>About this definition</h2>
+<p class="muted">This definition is a standard description, written for this
+  site; the counts above are taken from the corpus. For more on these records
+  and how to use them:</p>
+<ul class="start-list">
+  {%- for g in guides %}
+  <li><a href="{{ g.url }}" rel="external">{{ g.label }}</a></li>
+  {%- endfor %}
+</ul>
+
+<p class="related-row">
+  <a href="/glossary">Every act in the rolls →</a>
+  <a href="/document-types">The series they are enrolled in →</a></p>
+ </div>
+</article>
+{% endblock %}

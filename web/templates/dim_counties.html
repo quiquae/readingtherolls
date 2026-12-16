@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% import "_places_nav.html" as placesnav %}
+{% block content %}
+<article class="ms countieslist2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">Places</div>
+    <h1>Counties and countries</h1>
+    {{ macros.family_tabs('places', 'counties') }}
+  </header>
+<p class="muted">The historic counties (and foreign countries) named in the rolls,
+by the printed General Index's geography. {{ "{:,}".format(total) }} in all. Each
+gathers its places, activity over time, and where the seal travelled.</p>
+
+{{ macros.search_box('/counties', 'cq', 'Search counties',
+   'a county or country, e.g. Kent, Gascony', q=q,
+   note='Matching: any part of the name.') }}
+
+{% if q %}<p class="result-count"><span>{{ total }}
+  {{ 'county or country' if total == 1 else 'counties and countries' }}
+  matching “{{ q }}”.</span></p>{% endif %}
+
+<table class="data-table index-stack">
+  <caption class="visually-hidden">Counties with place and entry counts</caption>
+  <thead><tr><th scope="col">County / country</th><th scope="col">Places</th><th scope="col">Entries</th></tr></thead>
+  <tbody>
+    {% for c in counties %}
+    <tr>
+      <th scope="row"><a href="/county/{{ c.slug }}">{{ c.name }}</a></th>
+      <td data-label="Places">{{- "{:,}".format(c.places) -}}</td>
+      <td data-label="Entries">{{- "{:,}".format(c.entries) -}}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="3" class="muted">No counties match “{{ q }}”.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+ </div>
+</article>
+{% endblock %}

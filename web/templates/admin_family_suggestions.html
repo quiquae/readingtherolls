@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head">
+  <div class="kicker">Admin</div>
+  <h1>Family merge suggestions</h1>
+</header>
+<p class="muted">{{ total }} candidate pairs among families of {{ min_family }} people or more, found by the spelling-similarity
+algorithm, best first (showing top {{ pairs | length }}). For each: <strong>preview</strong>
+shows the two combined on screen (nothing saved); to make it permanent, copy the
+JSON line into <code>data/person_overrides.json</code> under <code>"_families"</code>
+and re-run <code>python3 -m etl.people data/rolls.db</code>.</p>
+
+{% if not pairs %}<p>No suggestions, the algorithm found no close pairs.</p>{% endif %}
+
+<table class="data-table">
+  {#- Graded in the site's one vocabulary for how good a match is, the same
+      three words the person page uses for an authority match. This table had
+      invented a fourth set ("near-identical / very close / close") for the
+      same job. -#}
+  <thead><tr><th>Match</th><th>Family A</th><th>Family B</th><th>Preview</th><th>Permanent merge (copy into overrides)</th></tr></thead>
+  <tbody>
+    {% for p in pairs %}
+    <tr>
+      <td title="{{ p.score }}">match: {{ 'exact' if p.score >= 0.95 else 'inferred' if p.score >= 0.9 else 'uncertain' }}</td>
+      <td><a href="/family/{{ p.a_key }}">{{ p.a_label }}</a> <span class="facet-n">{{ p.a_n }}</span></td>
+      <td><a href="/family/{{ p.b_key }}">{{ p.b_label }}</a> <span class="facet-n">{{ p.b_n }}</span></td>
+      <td><a href="/family/{{ p.a_key }}?with={{ p.b_key }}">combined view →</a></td>
+      <td><code>["{{ p.a_key }}", "{{ p.b_key }}"]</code></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

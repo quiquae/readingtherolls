@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms compare2">
+ <div>
+<header class="page-head">
+  {{ macros.crumbs([('People', '/people'), ('Compare people', '')]) }}
+  <h1>Compare people</h1>
+</header>
+
+{% if people | length < 2 %}
+<p class="cmp-empty">
+  {% if people | length == 0 %}
+  Pick two or more people to compare side by side. Tick them in the
+  <a href="/people">People directory</a> (or on any <a href="/families">family
+  page</a>), then choose “Compare selected”.
+  {% else %}
+  Add at least one more person to compare. Go
+  <a href="{{ back_url or '/families' }}">back to the family</a> and tick more people.
+  {% endif %}
+</p>
+{% endif %}
+
+{% if shared_places or shared_people %}
+<div class="cmp-common">
+  <strong>Common ground.</strong>
+  {% if shared_places %}<div>Places all of them touch:
+    {% for pl in shared_places %}<a href="/place/{{ pl.slug }}">{{ pl.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+  {% if shared_people %}<div>Appears with all of them:
+    {% for c in shared_people %}<a href="/person/{{ c.slug }}">{{ c.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+</div>
+{% endif %}
+
+{% if people %}
+<div class="cmp-grid">
+  {% for p in people %}
+  <div class="cmp-card">
+    {% if people | length > 1 %}<a class="cmp-remove" href="{{ p.remove_url }}" title="Remove from comparison">remove ✕</a>{% endif %}
+    <h2><a href="/person/{{ p.per['slug'] }}">{{ (p.per['display_name'] or p.per['canonical_name']) | whole_name }}</a></h2>
+    <p class="cmp-sub">
+      {% if p.per['surname_key'] %}<a href="/family/{{ p.per['surname_key'] }}">{{ p.per['surname'] or 'family' }}</a>{% endif %}
+      {% if p.per['name_inferred'] %}, <span title="Named through a relative (e.g. a wife by her husband's surname)">inferred name</span>{% endif %}
+      {% if p.per['status'] == 'confirmed' %}, <span class="badge badge-exact">✓ verified</span>{% endif %}
+    </p>
+    <div class="cmp-stat">
+      <span><b>{{ p.summary.entries }}</b> entries</span>
+      {% if p.summary.acts != p.summary.entries %}<span><b>{{ p.summary.acts }}</b> acts</span>{% endif %}
+      <span><b>{% if p.summary.date_min %}{{ p.summary.date_min[:4] }} to {{ p.summary.date_max[:4] }}{% else %}n/a{% endif %}</b> active</span>
+    </div>
+
+    {% if p.summary.locations %}
+    <div class="cmp-sec">
+      <h3>Places</h3>
+      <ul>
+        {% for l in p.summary.locations[:8] %}
+        <li><a href="/place/{{ l.slug }}"{% if l.slug in shared_place_slugs %} class="is-shared"{% endif %}>{{ l.name }}</a><span class="n">{{ l.n }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if p.summary.co_people %}
+    <div class="cmp-sec">
+      <h3>Appears with</h3>
+      <ul>
+        {#- Someone already being compared is named by their own card heading,
+            which is the link. Here they are only a fact about this person, so
+            the row is plain text with the ↔ marker; linking them again gave
+            one destination two wordings on one screen. -#}
+        {% for c in p.summary.co_people[:8] %}
+        <li>{% if c.slug in compared_slugs %}<span class="is-shared cmp-together" title="One of the people in this comparison">{{ c.name }} ↔</span>{% else %}<a href="/person/{{ c.slug }}"{% if c.slug in shared_people_slugs %} class="is-shared"{% endif %}>{{ c.name }}</a>{% endif %}<span class="n">{{ c.n }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if p.rels %}
+    <div class="cmp-sec">
+      <h3>Relationships</h3>
+      <ul>
+        {% for r in p.rels %}
+        <li><span>{{ r.role }}{% if r.related_slug %}: <a href="/person/{{ r.related_slug }}"{% if r.related_slug in compared_slugs %} class="is-shared cmp-together" title="One of the people in this comparison"{% elif r.related_slug in shared_people_slugs %} class="is-shared"{% endif %}>{{ r.related_display }}{% if r.related_slug in compared_slugs %} ↔{% endif %}</a>{% elif r.related_name %}: {{ r.related_name }}{% endif %}</span><span class="n">{{ r.n }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if p.summary.acts_by_type %}
+    <div class="cmp-sec">
+      <h3>Act types</h3>
+      <ul>
+        {% for a in p.summary.acts_by_type[:6] %}
+        <li><span>{{ type_labels.get(a.type, a.type) or 'other' }}</span><span class="n">{{ a.n }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{#- Each card already links its own family, by name, under the heading. A
+    second "Back to the X family" link at the foot went to the same page under
+    a second wording. The card's link is the way back; this only says so. -#}
+{% if back_url %}
+<p class="muted">To pick more people, open a family
+  from the cards above and tick them there.</p>
+{% endif %}
+
+ </div>
+</article>
+{% endblock %}

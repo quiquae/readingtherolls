@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="ms thanks2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">Received</div>
+    <h1>Thank you</h1>
+  </header>
+  {% if merge %}
+  <p>Your merge suggestion has been received and queued for review. A human checks
+  these before anything is combined, so look-alikes never merge by accident.</p>
+  <p><a href="/browse">← Back to browse</a></p>
+  {% else %}
+  <p>Your flag has been received and queued for review. Corrections like this
+  keep the corpus trustworthy for everyone.</p>
+  <p>{% if back_url %}<a href="{{ back_url }}">← Back to the {{ kind or 'record' }}</a>{% else %}<a href="/">← Back home</a>{% endif %}</p>
+  {% endif %}
+ </div>
+</article>
+{% endblock %}

@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('/static/vendor/maplibre-gl.css') }}">
+<script src="{{ asset('/static/vendor/maplibre-gl.js') }}" defer></script>
+<script src="{{ asset('/static/vendor/chart.umd.js') }}" defer></script>{% endblock %}
+{% block content %}
+{# one query fragment reused by the sort links and the pager, so a narrowed
+   window survives a re-sort or a page turn #}
+{%- set base_q = (('date_from=' ~ q.date_from ~ '&') if q.date_from else '')
+   ~ (('date_to=' ~ q.date_to ~ '&') if q.date_to else '') -%}
+<article class="ms county2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Places', '/places'), ('Counties', '/counties'), (county, '')]) }}
+    <div class="kicker">{{ unit }}</div>
+    <h1>{{ county }}</h1>
+  </header>
+<p class="deck">{{ places | length }} place{{ '' if places|length == 1 else 's' }}
+in the corpus and {{ (n_entries or 0) | count_of('entry', 'entries') }}{% if date_min %},
+{{ date_min[:4] }} to {{ date_max[:4] }}{% endif %}.</p>
+{#- This page now HAS its entries, further down, on the same shape and under
+    the same timebar as every other page that gathers them. The standing
+    link out to the search went with the list arriving: it promised the
+    same entries the page itself was about to show, and two routes to one
+    destination is what test_one_link_per_destination exists to catch. The
+    way into the search survives where it belongs, at the end of the
+    timebar, as the offer of filters this page does not have. -#}
+{% if n_dated < n_entries %}
+{%- set _undated = n_entries - n_dated %}
+<p class="muted note">{% if _undated == 1 %}One of them carries{% else %}{{ "{:,}".format(_undated) }}
+of them carry{% endif %} no date, so the chart below draws {{ "{:,}".format(n_dated) }}.</p>
+{% endif %}
+{% if is_foreign %}
+<p class="muted note">A {{ unit|lower }} outside England. Its
+places are grouped here rather than under an English shire.</p>
+{% else %}
+<p class="muted note">Places are grouped by historic county.
+The county of each place is taken from the printed indexes (which qualify a place
+as “co. Norfolk”) and the gazetteer, then normalised to the traditional shire.</p>
+{% endif %}
+
+{% if geo_json %}
+<div id="county-map" class="map map-large" role="img"
+     aria-label="Places in {{ county }}"></div>
+<script type="application/json" id="county-geo">{{ geo_json | safe }}</script>
+{% if boundary_json %}<script type="application/json" id="county-boundary">{{ boundary_json | safe }}</script>{% endif %}
+<p class="muted note-xs">{% if boundary_name %}Shaded: the historic county of {{ boundary_name }}{% if boundary_name != county %} (this gazetteer's “{{ county }}” maps onto it){% endif %}. Source: Historic County Borders Project (county-borders.co.uk), traditional counties. A proxy for the medieval shire, not a medieval reconstruction.{% else %}Shaded: the extent of recorded places (we have no boundary polygon for “{{ county }}”), not an administrative boundary.{% endif %}</p>
+{{ macros.map_overlays('cov', note='Overlay (in and near this ' ~ unit | lower ~ '):') }}
+<details class="data-note"><summary>About these overlays &amp; sources</summary>
+  <p>These layers are <strong>real published datasets, not derived from the
+  rolls</strong>, clipped to this county's neighbourhood for context. Each is
+  external research data, reprojected but otherwise unmodified:</p>
+  <ul class="note">
+    <li><strong>Gough Map roads</strong> (c.1355 to 1360), Oksanen, E. &amp;
+    Brookes, S. (2024) <em>The Routes and Roads of the Gough Map: GIS
+    Database</em>. ADS. <a href="https://doi.org/10.5284/1124312" rel="external">doi:10.5284/1124312</a>.</li>
+    <li><strong>Navigable rivers</strong> (courses with direct and indirect
+    evidence of medieval traffic), Oksanen, E. (2019) <em>Inland Navigation in
+    England and Wales before 1348</em>. ADS.
+    <a href="https://doi.org/10.5284/1057497" rel="external">doi:10.5284/1057497</a>.</li>
+    <li><strong>Bridges to c.1250</strong>, Brookes, S., Rye, E. &amp;
+    Oksanen, E. (2019) <em>Bridges of Medieval England to c.1250</em>. ADS.
+    <a href="https://doi.org/10.5284/1053676" rel="external">doi:10.5284/1053676</a>. CC&nbsp;BY&nbsp;4.0.</li>
+    <li><strong>Monastic houses</strong> (dissolution-era), after
+    <em>MonasteryQuest</em>, <a href="https://stainedglassattitudes.com/2020/11/30/monasteryquest-pt-3-the-map/" rel="external">stainedglassattitudes.com</a>.</li>
+    <li><strong>Terrain</strong> relief: <a href="https://www.esri.com/" rel="external">Esri</a> World Shaded Relief. The clean default base is Esri's label-free Light Gray Canvas, © OpenStreetMap contributors.</li>
+  </ul>
+</details>
+{% endif %}
+
+<section class="topic-section">
+  <h2>Activity over time</h2>
+  <div class="chart-box"><canvas id="county-chart"></canvas></div>
+  <script type="application/json" id="county-period">{{ per_year_json | safe }}</script>
+  {#- The chart says what the shape of the record is; the timebar below it is
+      how a reader acts on that, and it narrows the list at the foot of the
+      page rather than the drawing above it. Its axis is the whole county,
+      never the window in force. -#}
+  {{ macros.entry_filter(per_year, here, search_href=search_link,
+       date_from=q.date_from, date_to=q.date_to,
+       label="these entries", years=None) }}
+</section>
+
+{% if origins or dests %}
+<section class="topic-section">
+  <h2>Where the court came from and went next <span class="muted note">(outside the county, click a bar)</span></h2>
+  <div class="chart-box tall"><canvas id="county-flow"></canvas></div>
+  <script type="application/json" id="county-flow-data">{{ flow_json | safe }}</script>
+  <p class="muted note">From the seal's movement network: the
+  places it was at immediately before arriving in this county (arrived from) and
+  immediately after leaving it (departed to). Click a bar to open that place.</p>
+</section>
+{% endif %}
+
+<section class="topic-section">
+  <h2>Places <span class="muted note">({{ places | length }} in the county; the map shows those we could geolocate)</span></h2>
+  <ul class="mini-list cols-2">
+    {% for p in places %}
+    <li><a href="/place/{{ p['slug'] }}">{{ p['canonical_name'] }}</a>
+      <span class="facet-n">{{ "{:,}".format(p['entry_count'] or 0) }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+
+{#- The entries, on the one shape every entity page uses for them: the year
+    in the margin, the reading in the text column, the same three sorts and
+    the same pager. The count is the canonical predicate, so it is the same
+    number the deck states above. -#}
+{% set _ent = 'entry' if entries.total == 1 else 'entries' %}
+{% set _cap %}{% if windowed %}{{ _ent }} in this {{ unit | lower }} in these years{% else %}{{ _ent }} in this {{ unit | lower }}{% endif %}{% endset %}
+{{ macros.ms_entry_list(entries, here, base_q, q.sort, _cap) }}
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}">
+document.addEventListener("DOMContentLoaded", function () {
+  var P = window.RollsPalette;
+  var pe = document.getElementById("county-period");
+  if (pe && typeof Chart !== "undefined") {
+    var d = JSON.parse(pe.textContent);
+    new Chart(document.getElementById("county-chart"), {
+      type: "line",
+      data: { labels: d.map(function (r) { return r.key; }),
+        datasets: [{ data: d.map(function (r) { return r.n; }),
+          borderColor: P.ink, backgroundColor: P.soft(P.ink, 0.12),
+          fill: true, pointRadius: 0, tension: 0.2 }] },
+      options: { maintainAspectRatio: false,
+        plugins: { legend: { display: false }, coverageMarks: { starts: false } },
+        scales: { y: { beginAtZero: true }, x: { ticks: { maxTicksLimit: 14 } } } } });
+  }
+  var fe = document.getElementById("county-flow-data");
+  if (fe && typeof Chart !== "undefined") {
+    var fd = JSON.parse(fe.textContent);
+    // one row per distinct place, ranked by total traffic; keep its slug so the
+    // bar is clickable through to the place page
+    var by = {};
+    fd["in"].forEach(function (r) { (by[r.name] = by[r.name] || { slug: r.slug, in: 0, out: 0 }).in = r.n; });
+    fd["out"].forEach(function (r) { (by[r.name] = by[r.name] || { slug: r.slug, in: 0, out: 0 }).out = r.n; });
+    var names = Object.keys(by).sort(function (a, b) {
+      return (by[b].in + by[b].out) - (by[a].in + by[a].out); }).slice(0, 10);
+    new Chart(document.getElementById("county-flow"), { type: "bar",
+      data: { labels: names, datasets: [
+        { label: "arrived from", data: names.map(function (n) { return by[n].in; }), backgroundColor: P.link },
+        { label: "departed to", data: names.map(function (n) { return by[n].out; }), backgroundColor: P.ink } ] },
+      options: { maintainAspectRatio: false, indexAxis: "y",
+        onClick: function (evt, els) {
+          if (els && els.length) {
+            var slug = by[names[els[0].index]] && by[names[els[0].index]].slug;
+            if (slug) location.href = "/place/" + slug;
+          }
+        },
+        onHover: function (evt, els) { evt.native.target.style.cursor = els.length ? "pointer" : "default"; },
+        plugins: { legend: { position: "bottom" } },
+        scales: { x: { beginAtZero: true }, y: { ticks: { autoSkip: false } } } } });
+  }
+  var ge = document.getElementById("county-geo");
+  if (ge && typeof maplibregl !== "undefined") {
+    var pts = JSON.parse(ge.textContent);
+    var map = new maplibregl.Map({ container: "county-map",
+      style: window.PRV_OSM_STYLE, center: [pts[0].lon, pts[0].lat], zoom: 7 });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+    map.on("load", function () {
+      map.addSource("p", { type: "geojson", data: { type: "FeatureCollection",
+        features: pts.map(function (p) { return { type: "Feature",
+          properties: { name: p.name, slug: p.slug, n: p.n },
+          geometry: { type: "Point", coordinates: [p.lon, p.lat] } }; }) } });
+      // County outline: prefer the real historic-county boundary; otherwise a
+      // convex hull of the recorded places (the caption says which is shown).
+      var be = document.getElementById("county-boundary");
+      if (be) {
+        var bgeom = JSON.parse(be.textContent);
+        map.addSource("county-bound", { type: "geojson",
+          data: { type: "Feature", properties: {}, geometry: bgeom } });
+        map.addLayer({ id: "county-fill", type: "fill", source: "county-bound",
+          paint: { "fill-color": P.ink, "fill-opacity": 0.15 } });
+        map.addLayer({ id: "county-outline", type: "line", source: "county-bound",
+          paint: { "line-color": P.ink, "line-opacity": 0.6, "line-width": 2 } });
+      } else {
+        var hull = (function (coords) {
+          if (coords.length < 3) return null;
+          var p = coords.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+          var cr = function (o, a, b) { return (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]); };
+          var lo = [], i;
+          for (i = 0; i < p.length; i++) { while (lo.length >= 2 && cr(lo[lo.length-2], lo[lo.length-1], p[i]) <= 0) lo.pop(); lo.push(p[i]); }
+          var up = [];
+          for (i = p.length-1; i >= 0; i--) { while (up.length >= 2 && cr(up[up.length-2], up[up.length-1], p[i]) <= 0) up.pop(); up.push(p[i]); }
+          lo.pop(); up.pop();
+          var h = lo.concat(up); h.push(h[0]); return h;
+        })(pts.map(function (p) { return [p.lon, p.lat]; }));
+        if (hull) {
+          map.addSource("county-hull", { type: "geojson", data: { type: "Feature",
+            geometry: { type: "Polygon", coordinates: [hull] } } });
+          map.addLayer({ id: "county-fill", type: "fill", source: "county-hull",
+            paint: { "fill-color": P.ink, "fill-opacity": 0.18 } });
+          map.addLayer({ id: "county-outline", type: "line", source: "county-hull",
+            paint: { "line-color": P.ink, "line-opacity": 0.55, "line-width": 2,
+              "line-dasharray": [2, 2] } });
+        }
+      }
+      map.addLayer({ id: "pc", type: "circle", source: "p",
+        paint: { "circle-radius": ["min", 22, ["+", 4, ["sqrt", ["get", "n"]]]],
+          "circle-color": P.ink, "circle-opacity": 0.6,
+          "circle-stroke-color": P.surface, "circle-stroke-width": 1 } });
+      var b = new maplibregl.LngLatBounds();
+      pts.forEach(function (p) { b.extend([p.lon, p.lat]); });
+      if (be) {                          // frame the whole county boundary
+        (function walk(c) {
+          if (typeof c[0] === "number") { b.extend(c); }
+          else { c.forEach(walk); }
+        })(bgeom.coordinates);
+      }
+      if (!b.isEmpty()) map.fitBounds(b, { padding: 30, maxZoom: 9 });
+      // cited GIS overlays, clipped to this county's neighbourhood and slipped
+      // beneath the place circles so corpus data stays on top
+      if (!b.isEmpty() && window.PRV_attachOverlays) {
+        var pad = 0.35;  // ~25 km halo so roads/houses just outside still show
+        window.PRV_attachOverlays(map, {
+          idMap: { roads: "cov-roads", rivers: "cov-rivers",
+                   bridges: "cov-bridges", monastic: "cov-monastic" },
+          terrainId: "cov-terrain", beneath: "pc", prefix: "cov",
+          bbox: [b.getWest() - pad, b.getSouth() - pad,
+                 b.getEast() + pad, b.getNorth() + pad] });
+      }
+      var pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false });
+      map.on("mouseenter", "pc", function (e) { map.getCanvas().style.cursor = "pointer";
+        var p = e.features[0].properties;
+        pop.setLngLat(e.features[0].geometry.coordinates).setHTML("<strong>" + p.name + "</strong>, " + p.n).addTo(map); });
+      map.on("mouseleave", "pc", function () { map.getCanvas().style.cursor = ""; pop.remove(); });
+      map.on("click", "pc", function (e) { location.href = "/place/" + e.features[0].properties.slug; });
+    });
+  }
+});
+</script>
+{% endblock %}

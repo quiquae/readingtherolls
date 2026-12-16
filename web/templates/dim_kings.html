@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block head %}
+<script src="{{ asset('/static/vendor/chart.umd.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<article class="ms kingslist2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">The record</div>
+    <h1>{{ rows|length }} reigns compared</h1>
+    {{ macros.family_tabs('records', 'kings') }}
+  </header>
+<p class="muted">{% if meta.date_min %}{{ meta.date_min[:4] }} to {{ meta.date_max[:4] }}. {% endif %}Each reign links to its own
+summary. Read the charts with the scanned-coverage limits in mind: no series
+covers the whole span, and <a href="/coverage">Coverage</a> says which years
+each one holds and which are missing for want of a public scan.</p>
+
+<table class="data-table index-stack">
+  <caption class="visually-hidden">Reigns and entry counts</caption>
+  {#- The king's name is already the link to his summary; a second cell saying
+      "Summary →" offered every one of the twelve reigns twice, in two
+      wordings, to the same URL. One destination, one link. -#}
+  <thead><tr><th scope="col">King</th><th scope="col">Reign</th><th scope="col">Entries</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <th scope="row"><a href="/king/{{ r['short_code'] }}">{{ r['name'] }}</a></th>
+      <td class="mono" data-label="Reign">{%- if r['reign_start'] %}{{ r['reign_start'][:4] }} to {{ r['reign_end'][:4] if r['reign_end'] }}{% endif -%}</td>
+      <td data-label="Entries">{{- "{:,}".format(r['n']) -}}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<section class="topic-section">
+  <h2>Documents per year, by reign</h2>
+  <div class="chart-card wide"><div class="chart-box tall"><canvas id="cmp-year" role="img" aria-label="Documents per year coloured by reign"></canvas></div></div>
+  <p class="muted note">Volume reflects what survives and what
+  has been scanned as much as royal activity; the dashed lines mark where each
+  roll's coverage ends.</p>
+</section>
+
+<section class="topic-section">
+  <h2>What each reign's chancery did <span class="muted note">(share of classified acts)</span></h2>
+  <div class="chart-card wide"><div class="chart-box long"><canvas id="cmp-acts" role="img" aria-label="Act-type mix by reign"></canvas></div></div>
+  <p class="muted note">Proportions, so the reigns are
+  comparable despite very different totals.</p>
+</section>
+
+<script type="application/json" id="cmp-data">{{ cmp_json | safe }}</script>
+
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+document.addEventListener("DOMContentLoaded", function () {
+  if (typeof Chart === "undefined") return;
+  var el = document.getElementById("cmp-data");
+  if (!el) return;
+  var d = JSON.parse(el.textContent);
+  // One colour per reign, neighbours apart. They used to arrive with the data,
+  // from a table of eleven hues in Python that no palette could reach (R-02).
+  var shades = window.RollsPalette.series(d.reigns.length);
+  var codeColor = {}; d.reigns.forEach(function (r, i) { codeColor[r.code] = shades[i]; });
+  var codeName = {}; d.reigns.forEach(function (r) { codeName[r.code] = r.name; });
+
+  // documents per year, one stacked dataset per reign over a shared year axis
+  var years = [];
+  d.year_reign.forEach(function (r) { if (years.indexOf(r.year) === -1) years.push(r.year); });
+  years.sort(function (a, b) { return a - b; });
+  var yc = document.getElementById("cmp-year");
+  if (yc && years.length) {
+    var dsets = d.reigns.map(function (rg) {
+      var by = {}; d.year_reign.forEach(function (r) { if (r.code === rg.code) by[r.year] = r.n; });
+      return { label: rg.name, data: years.map(function (y) { return by[y] || 0; }),
+               backgroundColor: codeColor[rg.code], stack: "s", borderWidth: 0 };
+    });
+    new Chart(yc, { type: "bar", data: { labels: years.map(String), datasets: dsets },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" }, coverageMarks: { starts: false } },
+        scales: { x: { stacked: true, ticks: { maxTicksLimit: 18 } }, y: { stacked: true, beginAtZero: true } } } });
+  }
+
+  // act-mix per reign as shares (grouped bars per act type)
+  var acts = [];
+  d.act_reign.forEach(function (r) { if (acts.indexOf(r.label) === -1) acts.push(r.label); });
+  var totals = {}; d.act_reign.forEach(function (r) { totals[r.code] = (totals[r.code] || 0) + r.n; });
+  // keep the 8 most common act types overall
+  var sum = {}; d.act_reign.forEach(function (r) { sum[r.label] = (sum[r.label] || 0) + r.n; });
+  acts.sort(function (a, b) { return sum[b] - sum[a]; });
+  acts = acts.slice(0, 8);
+  var ac = document.getElementById("cmp-acts");
+  if (ac && acts.length) {
+    var ds = d.reigns.map(function (rg) {
+      var by = {}; d.act_reign.forEach(function (r) { if (r.code === rg.code) by[r.label] = r.n; });
+      return { label: rg.name,
+               data: acts.map(function (a) { return totals[rg.code] ? Math.round(1000 * (by[a] || 0) / totals[rg.code]) / 10 : 0; }),
+               backgroundColor: codeColor[rg.code], borderWidth: 0 };
+    });
+    // ON ITS SIDE, as /king's and /viz's act charts are, so every act type is
+    // named, upright. Standing up, with nothing on the plate turned, Chart.js
+    // named 4 of the 8 at 1280 and 2 at 390, and said nothing about the rest.
+    // Thirteen bars to a type want the long plate.
+    new Chart(ac, { type: "bar", data: { labels: acts, datasets: ds },
+      options: { responsive: true, maintainAspectRatio: false, indexAxis: "y",
+        plugins: { legend: { position: "bottom" },
+          tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + c.parsed.x + "%"; } } } },
+        scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return v + "%"; } } },
+                  y: { ticks: { autoSkip: false } } } } });
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('/static/vendor/maplibre-gl.css') }}">
+<script src="{{ asset('/static/vendor/chart.umd.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<article class="ms viz2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">Search</div>
+    <h1>Patterns in the rolls</h1>
+    <p class="deck">{#- The unfiltered total here is 490,035 and the site's own figure is
+        584,660, because these charts count canonical entries: a page scanned
+        twice, or a writ enrolled twice, is one act on a plate. Saying so is
+        the difference between a smaller number and a wrong-looking one. -#}
+    <b>{{ "{:,}".format(stats.total) }}</b> entries in the current selection{% if p.q %} for “{{ p.q }}”{% endif %}, second readings of the same act collapsed. The charts respect the same filters as the search.</p>
+    {{ macros.family_tabs('search', 'viz', q=request.url.query) }}
+  </header>
+{% if filter_bits %}<p class="note labels" role="status">Showing
+  {% for b in filter_bits %}<span class="label">{{ b | plain_dashes }}</span> {% endfor %}</p>{% endif %}
+
+<div class="viz-toolbar">
+  <form class="viz-filter" action="/viz" method="get">
+    <label class="visually-hidden" for="viz-q">Filter by search term</label>
+    <input type="search" id="viz-q" name="q" value="{{ p.q }}" placeholder="filter by term…">
+    {#- every filter the selection carries, so Apply narrows the term and
+        nothing else: listing them by hand dropped the place, county, date and
+        person filters the moment the button was pressed -#}
+    {% for k, v in carried %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="gran" value="{{ p.gran }}">
+    <button type="submit"><span>Apply</span></button>
+  </form>
+  <div>
+    <div class="figure-label">Time granularity</div>
+    <p class="chip-row gran-switch">{% for g in gran_options %}<a href="{{ gran_url(g) }}" class="chip{% if p.gran == g %} on{% endif %}"{% if p.gran == g %} aria-current="true"{% endif %}>{{ g }}</a>{% endfor %}</p>
+  </div>
+</div>
+
+<div class="chart-grid">
+  <section class="figure chart-card wide">
+    <div class="chart-head"><h2>Entries per {{ p.gran }}</h2>
+      <button type="button" class="chart-dl btn btn-small btn-secondary" data-dl="chart-period"><span>PNG</span></button></div>
+    <div class="chart-box tall"><canvas id="chart-period" role="img" aria-label="Entries per {{ p.gran }}"></canvas></div>
+    {% if p.gran == 'year' and stats.coverage and stats.coverage.patent and stats.coverage.close %}
+    <p class="note">Scanned coverage:
+      Patent Rolls {{ stats.coverage.patent.min }} to {{ stats.coverage.patent.max }},
+      Close Rolls {{ stats.coverage.close.min }} to {{ stats.coverage.close.max }}
+      (dashed markers). A fall-off after {{ stats.coverage.patent.max }} reflects
+      Patent rolls not yet ingested, not a decline in government activity.</p>
+    {% endif %}
+  </section>
+
+  <section class="figure chart-card wide">
+    <div class="chart-head"><h2>Geography{% if stats.geo_time %}, movement over time{% endif %}</h2></div>
+    <div class="movement-wrap">
+      <div id="uk-map" class="map map-large" role="img" aria-label="Map of places"></div>
+      {% if stats.geo_time %}
+      <div class="movement-controls">
+        <button type="button" class="btn btn-small btn-secondary" id="play-btn"><span>▶ Play</span></button>
+        <input type="range" id="decade-slider" aria-label="Decade">
+        <span class="movement-year" id="decade-label">All</span>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="figure chart-card">
+    <div class="chart-head"><h2>Entries by month of the year</h2>
+      <button type="button" class="chart-dl btn btn-small btn-secondary" data-dl="chart-month"><span>PNG</span></button></div>
+    <div class="chart-box"><canvas id="chart-month" role="img" aria-label="Entries per calendar month"></canvas></div>
+  </section>
+  {#- A chart of a column no row fills is an empty frame, and it read as a
+      finding: that these rolls name no feasts. They name plenty; this corpus
+      has not resolved any date back to one. The card appears when it has
+      something in it. -#}
+  {% if stats.top_feasts %}
+  <section class="figure chart-card">
+    <div class="chart-head"><h2>Top feast days</h2>
+      <button type="button" class="chart-dl btn btn-small btn-secondary" data-dl="chart-feast"><span>PNG</span></button></div>
+    <div class="chart-box"><canvas id="chart-feast" role="img" aria-label="Most frequent feast days"></canvas></div>
+  </section>
+  {% endif %}
+  <section class="figure chart-card">
+    <div class="chart-head"><h2>Acts by type</h2>
+      <button type="button" class="chart-dl btn btn-small btn-secondary" data-dl="chart-acts"><span>PNG</span></button></div>
+    <div class="chart-box"><canvas id="chart-acts" role="img" aria-label="Acts by type"></canvas></div>
+  </section>
+  <section class="figure chart-card">
+    <div class="chart-head"><h2>Patent vs Close over time</h2>
+      <button type="button" class="chart-dl btn btn-small btn-secondary" data-dl="chart-roll"><span>PNG</span></button></div>
+    <div class="chart-box"><canvas id="chart-roll" role="img" aria-label="Patent and close roll entries per year"></canvas></div>
+  </section>
+</div>
+
+<script type="application/json" id="viz-data">{{ stats_json | safe }}</script>
+
+<noscript>
+<h2>Data tables (JavaScript disabled)</h2>
+<table class="data-table compact">
+  {#- A handful of rows fall centuries outside the corpus span this site
+      advertises. They are real rows with a misread numeral, every one of them
+      marked uncertain, and dropping them would make this table disagree with
+      the search that produced it, so the caption says what they are. -#}
+  <caption>Entries per {{ p.gran }}. A few rows fall outside
+    {{ meta.date_min[:4] if meta.date_min }} to {{ meta.date_max[:4] if meta.date_max }};
+    those are misread numerals, and every one of them is marked date: uncertain.</caption>
+  <thead><tr><th scope="col">{{ p.gran | capitalize }}</th><th scope="col">Entries</th></tr></thead>
+  <tbody>{% for r in stats.period %}<tr><th scope="row">{{ r.label }}</th><td>{{ r.n }}</td></tr>{% endfor %}</tbody>
+</table>
+{% if stats.top_feasts %}
+<table class="data-table compact">
+  <caption>Top feast days</caption>
+  <thead><tr><th scope="col">Feast</th><th scope="col">Entries</th></tr></thead>
+  <tbody>{% for r in stats.top_feasts %}<tr><th scope="row">{{ r.feast }}</th><td>{{ r.n }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+</noscript>
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('/static/vendor/maplibre-gl.js') }}" defer></script>
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+<script src="{{ asset('/static/js/charts.js') }}" defer></script>
+<script src="{{ asset('/static/js/uk_map.js') }}" defer></script>
+{% endblock %}

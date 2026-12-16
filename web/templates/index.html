@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{#- THE MASTHEAD SEARCH STAYS ON THIS PAGE. Emptying the block here, the
+    way /search does, removes a real duplication -- on a phone this page's
+    own larger box sits 330px below the masthead one, two near-identical
+    inputs asking the same question inside the first screen.
+
+    It was tried on 22 September 2026 and reverted within the hour, because
+    the owner has already ruled on it: "the top bar shifting", 18 September,
+    and the check that closed it reads "/ masthead lacks the search box,
+    unlike the rest". A masthead that changes shape between pages is the
+    complaint; the duplication is the price of not having it.
+
+    If the pair is to go, the one to reconsider is the HERO box on this page,
+    not the masthead -- but that is this page's main call to action and the
+    owner's own copy, so it is theirs to decide. -#}
+{% block content %}
+<article class="ms home2">
+ <div>
+
+<header class="page-head">
+  <div class="kicker">The medieval royal record calendars, {{ meta.date_min[:4] if meta.date_min else '1199' }} to {{ meta.date_max[:4] if meta.date_max else '1509' }}</div>
+  <h1>Reading the Rolls</h1>
+  <p class="deck">{{ "{:,}".format(meta.entry_count) }} entries from {% if holdings and holdings.series %}{{ holdings.series | length }} printed record series{% else %}the printed royal record calendars{% endif %}, searched by name, place, act type and concept, with the people, families and places tracked across the whole corpus.</p>
+  {%- set _lat = (holdings.languages or {}).get('latin') if holdings else None %}
+  {%- set _mix = (holdings.languages or {}).get('mixed') if holdings else None %}
+  <p class="note">Mostly the editors' English summaries of the rolls, not the manuscripts, machine-read from public-domain scans and unchecked.{% if _lat %} The Latin of the roll itself is printed in {{ _lat[0] | count_of('volume') }} ({{ _lat[1] | count_of('entry', 'entries') }}){% if _mix %}, and {{ _mix[0] }} more {{ 'mixes' if _mix[0] == 1 else 'mix' }} Latin with English{% endif %}; their entries are labelled.{% endif %} <a href="/coverage">What is here, and what is not</a>.</p>
+</header>
+<form class="search-form home-search" action="/search" method="get" role="search">
+  <div class="search-bar">
+    <label class="visually-hidden" for="home-q">Search the rolls</label>
+    <input type="search" id="home-q" name="q" placeholder="A name, place or word, e.g. John Nevill, or Westminster" autocomplete="off">
+    <button type="submit">Search</button>
+  </div>
+  <nav class="search-controls" aria-label="Ways in">
+    <a href="/people">People</a>
+    <a href="/search?advanced=1">Advanced search</a>
+    {% if not DEMO_MODE %}<a href="/viz">Charts</a>{% endif %}
+  </nav>
+</form>
+
+{% if featured %}
+<section class="home-featured">
+  <h2>{% if featured.random %}A random entry{% else %}Featured entry{% endif %}</h2>
+  <ol class="results">
+    <li class="result" id="featured-card" data-year="{{ (featured.entry_date or '')[:4] or 0 }}">
+      <div class="result-margin"><span class="yr" data-f="when">{% if featured.entry_date %}<time datetime="{{ featured.entry_date }}">{{ featured.entry_date | long_date }}</time>{% else %}Undated{% endif %}</span><span data-f="place">{% if featured.place %}{{ featured.place }}{% endif %}</span></div>
+      <div class="result-body"><a href="/entry/{{ featured.slug }}" data-f="link">{{ featured.title or 'A featured entry' }}</a><p class="snippet" data-f="note">{{ featured.note }}</p>
+        {#- "Show another" pointed at "/", and the home page is cached at the
+            edge for an hour (s-maxage=3600), so it returned the same cached
+            page with the same entry on it: the one control on the site whose
+            whole job is to change something could not. /random is the route
+            that exists for this, and it is `no-store` precisely because the
+            CDN rule caches redirects -- the comment on it in
+            web/routes/entry.py says so. -#}
+        <p class="note">{% if featured.random %}<a href="/random" id="show-another">Show another</a>{% endif %}{% if featured.byline %} {{ featured.byline }}{% endif %}</p></div>
+    </li>
+  </ol>
+</section>
+{% endif %}
+
+<section class="home-kings">
+  <h2>Reigns in the corpus</h2>
+  {#- Thirteen doors that looked identical. The count says which of them opens
+      on 160,000 entries and which on thirty two, which is the whole of what a
+      reader wants before choosing one. It is a real count, summed over every
+      series for that reign out of the same cached count /coverage prints
+      (_coverage_facts), so the two pages cannot disagree. -#}
+  <ul class="king-list">
+    {% for k in kings %}
+    {% set n = (holdings.reign_entries.get(k['short_code']) if holdings else 0) %}
+    <li><a href="/king/{{ k['short_code'] }}">{{ k['name'] }}</a>
+      {% if k['reign_start'] %}<span class="muted">{{ k['reign_start'][:4] }}{% if k['reign_end'] and k['reign_end'][:4] != k['reign_start'][:4] %} to {{ k['reign_end'][:4] }}{% endif %}{% if n %}, {{ "{:,}".format(n) }} entries{% endif %}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{#- WHAT IS HERE, AND WHAT IS NOT, MOVED TO /coverage.
+
+    "i want the 'what is here/not here' on its own page NOT the front page (as
+    I hinted before)" (2026-08-11, and the parenthesis is the point: it had
+    been asked once already).
+
+    What stood here was a four-column table of all eight series and a fold of
+    six statements of absence -- roughly 280 of the front page's 693 words, and
+    every figure in it a shorter form of one /coverage counts properly. The two
+    things /coverage did not already say, the total of the years missing across
+    all series and the two caveats a scholar needs before quoting (this is the
+    editors' summary, not the roll; nothing here is a checked text), moved
+    there with it, so nothing was lost in the cut.
+
+    The door is the one link in the caveat sentence at the top of this page. -#}
+
+ </div>
+</article>
+{% endblock %}
+
+{% block scripts %}
+{%- if featured and featured.random %}
+{#- SHOW ANOTHER, IN PLACE.
+
+    The plain <a href="/random"> above works with no JavaScript at all and
+    is left exactly as it was: it 303s to a fresh entry page. What it could
+    NOT do was change the card beside it, because this page is cached at the
+    edge for seven days (s-maxage=604800, measured serving at age 3433,
+    cf-cache-status HIT). So every reader saw one frozen "random entry" for
+    up to a week and the one control whose job is to change something
+    appeared dead. Reported by the owner, twice.
+
+    Shortening the home page's TTL is NOT the answer and was already tried:
+    Search Console measured 982,009 URLs discovered and 6,711 indexed, 0.68%,
+    because a crawler fetches each address about once and a session-scale
+    cache never hits it.
+
+    So the page stays cached and the CARD is fetched fresh on click, from
+    /api/random, which is no-store and returns exactly what web.featured.card
+    gives the server-side render. -#}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var link = document.getElementById('show-another');
+  var card = document.getElementById('featured-card');
+  if (!link || !card || !window.fetch) return;   // no JS, no enhancement
+  function put(sel, fn) { var el = card.querySelector(sel); if (el) fn(el); }
+  link.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    link.setAttribute('aria-busy', 'true');
+    fetch('/api/random', {headers: {'Accept': 'application/json'}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        put('[data-f="link"]', function (el) {
+          el.textContent = d.title || 'A featured entry';
+          el.setAttribute('href', '/entry/' + d.slug);
+        });
+        put('[data-f="note"]', function (el) { el.textContent = d.note || ''; });
+        put('[data-f="place"]', function (el) { el.textContent = d.place || ''; });
+        put('[data-f="when"]', function (el) {
+          if (d.entry_date) {
+            el.innerHTML = '';
+            var t = document.createElement('time');
+            t.setAttribute('datetime', d.entry_date);
+            t.textContent = d.entry_date;
+            el.appendChild(t);
+          } else { el.textContent = 'Undated'; }
+        });
+        card.setAttribute('data-year', (d.entry_date || '').slice(0, 4) || 0);
+      })
+      .catch(function () { window.location = '/random'; })  // fall back to the link
+      .then(function () { link.removeAttribute('aria-busy'); });
+  });
+})();
+</script>
+{%- endif %}
+{% endblock %}

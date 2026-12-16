@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+
+{#
+  The entry page, on the manuscript surface. The leaf every page links to: the
+  record itself as the hero, its apparatus (date, roll, membrane, king, type)
+  read off the margin around it, the people and places it names as links, and
+  everything it connects to - the acts it cites, the enrolments that repeat it,
+  its neighbours on the roll - folded under the explore disclosures. The scan is
+  provenance, one click away. Same context as the old entry.html, restyled.
+#}
+
+
+{% block content %}
+{% set _src = e['source'] or 'ia' %}
+{% set _provider = {'ref': 'the reference edition', 'ia': 'the Internet Archive', 'uiowa': 'the University of Iowa Libraries', 'hathitrust': 'HathiTrust'}.get(_src, 'the source archive') %}
+<article class="ms entry2">
+ <div>
+
+  <header class="page-head">
+    {{ macros.crumbs([('Browse', '/browse'), ((e['volume_title'] or e['volume_code']) | plain_dashes, '/volume/' ~ e['volume_code']), ('This entry', '')]) }}
+    {{ macros.result_cursor(cursor) }}
+    <div class="kicker">An entry in the rolls</div>
+    <h1>{% if e['entry_date'] %}<time datetime="{{ e['entry_date'] }}">{{ e['entry_date'] | long_date }}</time>{% else %}{{ e['raw_date_text'] or 'Undated entry' }}{% endif %}{% if e['location_name'] %}, {{ e['location_name'] }}{% elif e['raw_location_text'] %}, {{ e['raw_location_text'] }}{% endif %}</h1>
+    {% set _crown = issued_by_crown(e['roll_code']) %}
+    {% set _ry = regnal_as_read(e['king_code'], e['regnal_year']) if _crown else None %}
+    <p class="deck">{% if e['primary_type'] == 'other' %}An {% if act_term %}<a href="/glossary/other">unclassified</a>{% else %}unclassified{% endif %} entry{% elif e['primary_type'] and act_term %}<a href="/glossary/{{ e['primary_type'] }}">{{ macros.type_label(e['primary_type']) }}</a>{% elif e['primary_type'] %}{{ macros.type_label(e['primary_type']) }}{% else %}An entry{% endif %}{% if n_items and n_items > 1 %}, recording {{ n_items }} acts{% endif %}{% if _crown and e['king_name'] %}, enrolled under {% if e['king_code'] %}<a href="/king/{{ e['king_code'] }}">{{ e['king_name'] | king_dates }}</a>{% else %}{{ e['king_name'] | king_dates }}{% endif %}{% endif %} in the {{ e['roll_name'] }}{% if e['membrane'] %}, membrane {{ e['membrane'] }}{% endif %}.
+      {%- if not _crown %} A papal document, dated by the pope's pontifical year; the English reign is given only to place it in time.{% endif %}</p>
+    {% set _conf = e['ocr_confidence'] %}
+    {% set _date_unread = e['raw_date_text'] and not e['entry_date'] %}
+    <p class="labels">
+      {{ macros.confidence_badge(e['date_confidence'], confidence_help) }}
+      {{ macros.language_badge(e['volume_language']) }}
+      {#- A reading with no confidence was never read by this project: it is
+          the text layer the Internet Archive shipped with the scan, years
+          old and from a generic English model. 218,424 entries, 37% of the
+          corpus. Saying "Tesseract" of them was untrue. -#}
+      {% if e['source'] == 'ia' and not _conf %}{% if catmus_pages and not TEXT_RESTRICTED %}<span class="label" title="This text came with the Internet Archive's scan: their own OCR, not this project's. CATMuS read the printed page again, and its reading stands first below.">the scan's own text, read again by CATMuS</span>
+      {% else %}<span class="label" title="This text came with the Internet Archive's scan: their own OCR, not this project's, and not re-read here.">the scan's own text, not re-read</span>{% endif %}
+      {% if membrane_elsewhere %}<span class="label"><a href="{{ membrane_elsewhere['url'] }}" rel="noopener">{{ membrane_elsewhere['tna'] }}, m. {{ membrane_elsewhere['membrane'] }} calendared in full</a></span>{% endif %}
+      {% elif e['source'] == 'ia' %}<span class="label" title="Read by machine (Tesseract) from a public-domain Internet Archive scan; not yet human-verified. OCR confidence {{ _conf }}.">machine-read, unverified</span>{% endif %}
+      {% if e['source'] == 'ia' %}
+      {% if (_conf and _conf < OCR_REVIEW_THRESHOLD) or _date_unread %}<span class="badge badge--uncertain" title="Flagged for review: {% if _date_unread %}the marginal date could not be read.{% else %}low OCR confidence.{% endif %}">reading: uncertain</span>{% endif %}
+      {% if text_stops_short %}<span class="badge badge--uncertain" title="The transcription seems to stop mid-sentence. The printed entry continues; read the rest on the scanned page below.">text: incomplete</span>{% endif %}{% endif %}
+    </p>
+  </header>
+
+  <div class="entry">
+    <div class="entry__apparatus">
+      {% if e['entry_date'] %}<div>{% if e['year'] %}<a href="/year/{{ e['year'] }}" title="Every entry of {{ e['year'] }}">{% endif %}<time datetime="{{ e['entry_date'] }}">{{ e['entry_date'] | long_date }}</time>{% if e['year'] %}</a>{% endif %}</div>{% endif %}
+      {% if e['raw_date_text'] %}<div title="The date as the printed calendar gives it">dated “{{ e['raw_date_text'] }}”</div>{% endif %}
+      {% if _ry and e['regnal_year_from_date'] == 2 %}<div title="{% if e['entry_date'] and e['date_confidence'] == 'uncertain' %}The date above is marked uncertain, so no regnal year is counted from it, and no regnal year of the record's own was read.{% else %}No regnal year and no full date of the record's own were read for this entry.{% endif %} The entries printed either side of it are dated in regnal year {{ _ry }} of {{ e['king_name'] }}, and the calendar is printed in regnal-year order: the book's order, not a reading.">regnal year {{ _ry }}, from the entries either side</div>{% elif _ry and e['regnal_year_from_date'] %}<div title="No regnal year of the record's own was read for this entry, so this is the year of {{ e['king_name'] }}'s reign that the date above falls in: the date restated, not a second reading of it.">regnal year {{ _ry }}, from the date</div>{% elif _ry %}<div>regnal year {{ _ry }}</div>{% elif _crown %}<div title="{% if e['regnal_year'] %}The roll's marginal figure reads {{ e['regnal_year'] }}, which {{ e['king_name'] }} never reached, so it was misread by the scan.{% else %}The roll's marginal regnal year could not be read off the scan.{% endif %}">Regnal year not read</div>{% endif %}
+      {% if e['feast_day'] %}<div>feast of <a href="/search?feast={{ e['feast_day'] | urlencode }}">{{ e['feast_day'] }}</a></div>{% endif %}
+      {% if e['location_slug'] %}<div><a href="/place/{{ e['location_slug'] }}">{{ e['location_name'] }}</a>{% if e['county'] %}, {{ e['county'] }}{% endif %}</div>{% elif e['raw_location_text'] %}<div>{{ e['raw_location_text'] }}</div>{% endif %}
+      {% set _tna = e['roll_name'] | tna_class %}
+      {% if _tna %}<div title="The manuscript class at The National Archives behind this printed calendar entry">TNA {{ _tna }}{% if e['membrane'] %}, m. {{ e['membrane'] }}{% endif %}</div>{% endif %}
+      <div><a class="permalink" href="/entry/{{ e['slug'] }}" title="The permanent address of this entry">¶ permalink</a></div>
+      {#- A heading marked `superseded` is one where a DIFFERENT entry on the same
+    printed page states it and this one does not, so the index line is
+    almost certainly about that entry. It stays on the page, because the
+    citation is a real fact about the page, and it is marked, because
+    printing it beside a heading the entry's own words support said the two
+    were the same kind of thing. -#}
+{% if index_subjects %}<div class="filed" title="The subject headings the volume's original editors filed this entry's page under in the printed General Index.">filed under {% for s in index_subjects %}<a href="{% if s.tag_id %}/tag/{{ s.tag_id }}{% else %}/search?tag={{ s.subject | urlencode }}{% endif %}"{% if s.verdict == 'superseded' %} class="filed-elsewhere" title="Another entry on this page states this subject; the index line is probably about that one"{% endif %}>{{ s.subject }}</a>{% if s.verdict == 'superseded' %}<span class="filed-mark" aria-hidden="true">?</span><span class="visually-hidden"> (probably filed for another entry on this page)</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+    </div>
+    <div class="entry__body">
+
+  {% if standing and (standing.second_reading or standing.text_class) %}
+  <p class="caveat"><span class="kicker">Not counted here</span>
+    {% if standing.second_reading %}A second scan of a page this site already holds.{% elif standing.text_class == 'paratext' %}Not a record: a page of the publisher's own matter.{% else %}Too broken to read as a record.{% endif %}
+    {# Only on the second reading: a damaged PRIMARY's twin is named in the
+       caveat below, and printing the words here too said them twice. #}
+    {% if standing.second_reading and other_reading and other_reading.sentence %}{{ other_reading.sentence }}{% endif %}
+    {% if standing.kept_slug %}<a href="/entry/{{ standing.kept_slug }}">Read the copy this site counts</a>.{% endif %}</p>
+  {% endif %}
+  {#- THE TWIN, NAMED ON THE PAGE A READER LANDS ON. The link between two
+      readings of one writ used to run one way: the second reading named the
+      copy the site counts, and the canonical page said nothing, so a word
+      one scan got wrong and the other got right sat on the cited page with
+      nothing pointing at the reading that has it. Both readings stand. -#}
+  {% if other_reading and other_reading.is_primary %}
+  <p class="caveat"><span class="kicker">Read twice</span>
+    This writ was scanned twice and both readings are kept.
+    {# web.reading._sentence says it, subject named: "word for word" only
+       where true, and what else differs beside any word it lists. Plain
+       comment delimiters: a stripping one ran "kept." into the next word. #}
+    {{ other_reading.sentence }}
+    <a href="/entry/{{ other_reading.slug }}">Read the other scan</a>.</p>
+  {% endif %}
+  {% if vacated and vacated.kind == 'vacated' %}
+  <p class="caveat"><span class="kicker">Editors' note</span>
+    The printed edition marks this enrolment “vacated because otherwise{% if vacated.from_margin %}”, in the margin beside it{% else %}”{% endif %}: the editors' own statement that the chancery cancelled it and the same instrument is entered {{ vacated.where }}.
+    {% if related %}The twin is under related enrolments below.{% else %}This site has not found the twin.{% endif %}</p>
+  {% elif vacated and vacated.kind == 'note_only' %}
+  <p class="caveat"><span class="kicker">Editors' note</span>
+    This is not an act of the chancery. It is the printed editors' marginal note, read from the scan as if it were an entry of its own; it belongs to {% if vacated.of %}<a href="/entry/{{ vacated.of }}">the entry before it on this roll{% if vacated.of_date %}, {{ vacated.of_date }}{% endif %}</a>{% else %}the entry before it on this roll{% endif %}, which the editors are cancelling.</p>
+  {% endif %}
+  {% if like_base %}
+  <p class="caveat"><span class="kicker">“The like”</span>
+    This entry repeats the terms of an earlier grant, changing only what is stated here; read it with <a href="/entry/{{ like_base['slug'] }}">the original{% if like_base['entry_date'] %} of {{ like_base['entry_date'] | long_date }}{% endif %}</a>{% if like_base['head'] %}: “{{ like_base['head'] }}…”{% endif %}</p>
+  {% endif %}
+
+  {#- THE PAGE CATMuS READ, FIRST AND WHOLE: the owner's decision of 1
+      December 2026, "keep both but put CATMUS first as visible as possible".
+      CATMuS read the pages of six Latin record editions again and keeps the
+      printed abbreviations the scan's own text loses (etl/catmuspages.py has
+      the measure, and how each entry was placed). The scan's own text follows
+      under its own heading, unchanged: both readings are kept (decision 1).
+      Folded past 10,000 characters as the reading is, never cut (R-43). -#}
+  {% if catmus_pages and not TEXT_RESTRICTED %}
+  {%- set _two = catmus_pages | length > 1 %}
+  {%- set _cat_len = catmus_pages | map(attribute='text') | join('') | length %}
+  {%- set _cat_folded = _cat_len > 10000 %}
+  <section class="catmus" aria-labelledby="catmus-h">
+  <h2 id="catmus-h">{{ 'These pages' if _two else 'This page' }}, read by CATMuS</h2>
+  <p class="note">{% if catmus_pages[0].how == 'confirmed' %}Checked by hand against the scan.{% elif catmus_pages[0].how == 'anchored' %}This entry's own words place it on this page.{% elif _two %}The entries either side place this one across these two pages.{% else %}The entries either side place this one on this page.{% endif %}
+    CATMuS, a model for early printed books, read {{ 'these pages' if _two else 'the page' }} again and keeps the printed abbreviations. Where two columns stand side by side it can read across them; the scan settles the order.</p>
+  {#- The scan of each leaf CATMuS read, above the fold so it is never hidden:
+      etl.iiif's reader link, the one the facsimile uses for a leaf it read. -#}
+  {%- set _scans = catmus_pages | selectattr('scan_url') | list %}
+  {% if _scans %}<p class="note">{% if _scans | length == 2 %}See them on the scan: <a href="{{ _scans[0].scan_url }}" rel="noopener">the first page</a>, <a href="{{ _scans[1].scan_url }}" rel="noopener">the second</a>.{% else %}<a href="{{ _scans[0].scan_url }}" rel="noopener">See this page on the scan</a>.{% endif %}</p>{% endif %}
+  {%- if _cat_folded %}<input type="checkbox" id="unfold-catmus" class="unfold visually-hidden">{% endif %}
+  <div class="reading{{ ' reading--folded' if _cat_folded }}">
+  {%- for p in catmus_pages %}
+  {% if not loop.first %}<hr>{% endif %}
+  <div class="e2text" lang="la"><p class="catmus-text">{{ p.text }}</p></div>
+  {%- endfor %}
+  </div>
+  {%- if _cat_folded %}
+  <label class="unfold-btn" for="unfold-catmus">
+    <span class="when-folded">Show {{ 'both pages' if _two else 'the whole page' }}: {{ "{:,}".format(_cat_len) }} characters</span>
+    <span class="when-open">Fold {{ 'these pages' if _two else 'this page' }}</span>
+  </label>
+  {% endif %}
+  <p class="note">Read by {% if catmus_pages[0].doi %}<a href="https://doi.org/{{ catmus_pages[0].doi }}" rel="noopener">{{ catmus_pages[0].model }}</a>{% else %}{{ catmus_pages[0].model }}{% endif %}.</p>
+  </section>
+  <h2>The scan's own text</h2>
+  {% endif %}
+
+  {#- A FOLD, NEVER A TRUNCATION. The longest reading in the corpus is
+      597,337 characters and rendered 885,990 pixels tall on a phone -- a
+      page no reader can use and no scroll bar can represent. Fidelity to
+      the rolls is the governing aim here, so not one character is withheld:
+      the whole reading is in the page, in the markup, in the print
+      stylesheet and in what a crawler is served. It is the VIEW that is
+      folded, by CSS, and the control that opens it is a checkbox, so it
+      works with JavaScript switched off.
+
+      10,000 characters, measured rather than chosen: the median entry is
+      287, the 99th percentile 3,135, and 692 entries of 584,660 are longer
+      than this -- 0.118%. A reader of the other 99.88% never sees a fold. -#}
+  {%- set _len = (e['entry_text'] or '') | length %}
+  {%- set _folded = _len > 10000 and not TEXT_RESTRICTED %}
+  {%- if _folded %}<input type="checkbox" id="unfold-reading" class="unfold visually-hidden">{% endif %}
+  <div class="reading{{ ' reading--folded' if _folded }}">
+  {% if TEXT_RESTRICTED %}
+  <div class="e2text">
+    <p>{{ e['entry_text'] | truncate(200, True, '…') }}</p>
+    {% if items %}<p class="note">Acts recorded: {% for it in items %}{{ it.type_label }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+    <p class="note">The full transcribed text is not reproduced on this site; this project publishes its analysis layer, not the corpus. Read the complete entry at {{ _provider }} below.</p>
+  </div>
+  {% elif items and n_items > 1 %}
+  <p class="note">This entry records {{ n_items }} acts.</p>
+  <ol class="e2items">
+    {% for it in items %}
+    {#- THE FOLD REACHES HERE TOO. An entry that records more than one act
+        renders through this list and never through `mark_furniture`, so
+        2,244 of the 13,233 entries carrying a furniture span -- 17% of
+        them -- printed their running head in full while the single-act
+        page beside them folded it. /entry/patent-ia_patentrollsreig02lytegoog-00102
+        opened on "20 PATENT ROLLS. 1217. [m. 14.]". `fold_pf` matches by
+        literal rather than by offset, which is what makes it usable here:
+        an item is a slice of the reading and its offsets are its own. -#}
+    <li><span class="item-type" title="{{ it.type_label }}">{{ it.type_label }}</span><div class="item-body">{{ it.html if it.marked else it.html | fold_pf(e['slug']) }}</div></li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  {#- The reading, with what the printed page carried alongside it marked
+      and folded: a running head, a page number, a membrane heading, the
+      marginal place of issue. The text itself is untouched and the marks
+      are still in the page, which is how this site treats a duplicate
+      reading too. web/reading.py checks every span against the text before
+      marking it. -#}
+  <div class="e2text">{{ reading_html if reading_html else '<p>' ~ e['entry_text'] ~ '</p>' }}</div>
+  {% if n_furniture %}
+  <input type="checkbox" id="show-pf" class="show-pf visually-hidden">
+  <label class="pf-btn" for="show-pf">
+    <span class="when-folded">Show {{ n_furniture }} mark{{ '' if n_furniture == 1 else 's' }} from the printed page</span>
+    <span class="when-open">Hide the printed page marks</span>
+  </label>
+  {% endif %}
+  {% endif %}
+  </div>
+  {%- if _folded %}
+  <label class="unfold-btn" for="unfold-reading">
+    <span class="when-folded">Show the whole reading: {{ "{:,}".format(_len) }} characters</span>
+    <span class="when-open">Fold this reading</span>
+  </label>
+  {% endif %}
+
+  {% if like_children %}
+  <p class="note">Repeated as <em>“the like”</em> for {{ n_like_children }} further grant{{ 's' if n_like_children != 1 }}:
+    {% for c in like_children %}{{ macros.entry_line(c) }}{{ ', ' if not loop.last }}{% endfor %}{% if n_like_children > like_children | length %} …{% endif %}</p>
+  {% endif %}
+
+    </div>
+  </div>
+
+  {%- if subjects %}
+  {#- What this act is ABOUT, as the taxonomy files it. Ordered by the
+      strength of the evidence, and a heading the entry only earned by
+      sharing a printed page with something better is marked as such rather
+      than mixed in: the editors indexed a PAGE and a page carries about six
+      entries. -#}
+  <section class="e2subjects">
+    <h2>Subjects</h2>
+    <p class="subject-chips">
+      {%- for s in subjects %}<a class="chip{{ ' chip--weak' if s.weak }}"
+         href="/tag/{{ s.tag_id }}"{% if s.weak %} title="The printed index filed this entry's PAGE under this heading, and a page carries several entries, so it may be about a neighbour"{% endif %}>{{ s.label }}</a> {% endfor %}
+    </p>
+    {%- if subjects | selectattr('weak') | list %}
+    <p class="note">Faded subjects come from the printed index filing this
+      entry's page, not the entry itself.</p>
+    {%- endif %}
+  </section>
+  {%- endif %}
+
+  {% if persons %}
+  <section class="e2people">
+    <h2>People named</h2>
+    <ul>
+      {% for pr in persons %}
+      <li>{{ macros.person_chip(pr) }}{% if pr['entry_count'] and pr['entry_count'] > 1 %} <span class="n">{{ "{:,}".format(pr['entry_count']) }} other appearances</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if map_data_json %}
+  <div id="entry-map" class="map map-small chart-box" data-maplibre-js="{{ asset('/static/vendor/maplibre-gl.js') }}" data-maplibre-css="{{ asset('/static/vendor/maplibre-gl.css') }}" role="img" aria-label="Map showing {{ e['location_name'] }}"></div>
+  <script type="application/json" id="map-data">{{ map_data_json | safe }}</script>
+  {% endif %}
+
+  {% if cited or related or page_cites or similar or same_place or same_type_url %}
+  <div class="crosslinks">
+    {% if cited %}
+    <section class="crosslink-card">
+      <h2>What this entry acts on</h2>
+      <p class="n">The earlier act this entry names, found by the date and the instrument it cites.</p>
+      <ul class="mini-list">
+        {% for r in cited %}
+        <li>{% if r['adjacent'] %}{{ r['entry_date'] or 'Undated' }} <span class="n">(next to this one on the roll)</span>{% else %}{{ macros.entry_line(r) }}{% endif %}
+          <span class="badge badge-{{ r['kind'] }}">{{ r['kind_label'] }}</span>
+          <span class="n">{{ r['confidence'] }}{% if r['volume_code'] %}, {{ r['volume_code'] }}{% endif %}</span>
+          {#- R-89: these sentences are built in the ETL and carry the ISO
+              date the corpus stores. The corpus is right to keep it; the
+              page is not right to print it. -#}
+          {% if r['note'] %}<br><span class="n">{{ r['note'] | long_dates }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if related %}
+    <section class="crosslink-card">
+      <h2>Related enrolments</h2>
+      <p class="n">The chancery repeating itself: one act entered twice, reworded, or issued again later.</p>
+      <ul class="mini-list">
+        {% for r in related %}
+        <li>{% if r['adjacent'] %}{{ r['entry_date'] or 'Undated' }} <span class="n">(next to this one on the roll)</span>{% else %}{{ macros.entry_line(r) }}{% endif %}
+          <span class="badge badge-{{ r['kind'] }}">{{ r['kind_label'] }}</span>
+          <span class="n">{% if r['scope_label'] %}{{ r['scope_label'] }}, {% endif %}{{ r['confidence'] }}{% if r['volume_code'] %}, {{ r['volume_code'] }}{% endif %}{% if r['editor_attested'] %}, editor-noted{% endif %}</span>
+          {#- R-89: these sentences are built in the ETL and carry the ISO
+              date the corpus stores. The corpus is right to keep it; the
+              page is not right to print it. -#}
+          {% if r['note'] %}<br><span class="n">{{ r['note'] | long_dates }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if page_cites %}
+    <section class="crosslink-card">
+      <h2>Printed volumes this entry cites</h2>
+      <p class="n">The editors' own footnotes, naming a volume and a page. Each says how far it could be followed: to the act, the page, the volume, or no further.</p>
+      <ul class="mini-list">
+        {% for r in page_cites %}
+        {#- plain_dashes, like every other place a volume title is shown:
+            this was the one that missed it, so an entry citing another
+            volume read "Charter Rolls, Edward III (1341-1417)" with an en
+            dash the rest of the site does not use. -#}
+        <li>{% if r.href %}<a href="{{ r.href }}">{{ r.dest | plain_dashes }}</a>{% else %}{{ r.dest | plain_dashes }}{% endif %}
+          <span class="type-tag">{{ r.outcome_label }}</span>{% if r.confidence %} <span class="n">{{ r.confidence }}</span>{% endif %}
+          <br><span class="n">Printed as “{{ r.quoted }}”. {{ r.note | long_dates }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if similar %}
+    <section class="crosslink-card">
+      <h2>Entries like this one</h2>
+      <p class="n">Not the same act: entries that share this one's least ordinary words ({% for t in similar_terms %}{{ t }}{{ ', ' if not loop.last }}{% endfor %}).</p>
+      <ul class="mini-list">
+        {% for s in similar %}<li><a href="/entry/{{ s['slug'] }}">{{ macros.entry_label(s) }}</a>{% if s['volume_code'] %} <span class="n">{{ s['volume_code'] | plain_dashes }}</span>{% endif %}</li>{% endfor %}
+      </ul>
+      <p><a href="{{ similar_url }}">Every entry using these words →</a></p>
+    </section>
+    {% endif %}
+    {% if same_place %}
+    <section class="crosslink-card">
+      <h2>Everything else at {{ e['location_name'] }}</h2>
+      <p class="n">This place appears in {{ same_place_n }} other {{ 'entry' if same_place_n == 1 else 'entries' }}, few enough to read as a whole.</p>
+      <ul class="mini-list">
+        {% for sp in same_place %}<li>{{ macros.entry_line(sp) }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if same_type_url %}
+    <section class="crosslink-card">
+      <h2>Same act type</h2>
+      {#- "Every unclassified under Richard II" named no thing, and `lower`
+          wrote "latin act": an unclassified entry is an entry, and Latin
+          keeps its capital. -#}
+      {%- set _act = macros.type_label(e['primary_type']) | trim %}
+      <p><a href="{{ same_type_url }}">Every <strong>{{ _act if _act.startswith('Latin') else _act | lower }}</strong>{% if e['primary_type'] == 'other' %} entry{% endif %} under {{ e['king_name'] }} →</a></p>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if facsimile and facsimile.state == 'page' %}
+  <details class="facsimile">
+    <summary>Compare the scanned page <span class="n">leaf {{ facsimile.leaf }}{% if facsimile.page_number %}, printed p.{{ facsimile.page_number }}{% endif %}</span></summary>
+    <p class="note">Read by machine from the public-domain scan below. The marginal date/place column sits to the left of the body.</p>
+    <a class="facsimile-frame" href="{{ facsimile.reader_url }}" rel="external" title="Open the full, zoomable page in the Internet Archive reader">
+      <img loading="lazy" src="{{ facsimile.img_url }}" alt="Scanned image of leaf {{ facsimile.leaf }}{% if facsimile.page_number %}, printed page {{ facsimile.page_number }}{% endif %}"></a>
+  </details>
+  {% endif %}
+{#- WORST COME TO WORST, THE VOLUME. "yeah worst come to worse just comimt
+    to a scan (eg. see the volume? and not sure why SO MANY have none to even
+    link to ? wow!)" (10 August). 203,394 of the entries served carry no leaf
+    and no printed page, so the block above cannot run for them.
+
+    etl.iiif.page_evidence has said `state: "volume"` for exactly this case
+    since it was written -- the book is known, the leaf is not, and it refuses
+    to guess one from a membrane -- and this template handled only "page" and
+    "none". So a third of the corpus rendered no route back to its scan at
+    all, with the URL sitting unused in the context. The promise on the front
+    page is that any word can be checked; this is the honest version of it
+    where the page is unrecorded. -#}
+  {% if facsimile and facsimile.state == 'volume' %}
+  <p class="source-line note">
+    <a href="{{ facsimile.volume_url }}" rel="external">See the scanned volume at {{ _provider }} →</a>
+    Which page this was read from is not recorded, so the volume is as close as the link goes.</p>
+  {% endif %}
+  {% if not facsimile or facsimile.state == 'none' %}
+  <p class="source-line note">
+    <a href="{{ e['source_url'] }}" rel="external">{% if _src == 'ref' %}Read this entry at {{ _provider }}{% else %}See the scanned page at {{ _provider }}{% endif %} →</a></p>
+  {% endif %}
+
+  <div class="page-foot">
+    {{ macros.citation_block(cite) }}
+    {% if not TEXT_RESTRICTED %}
+    <nav class="prevnext" aria-label="Adjacent entries in this volume">
+      <span>{% if prev_e %}<a href="/entry/{{ prev_e['slug'] }}" rel="prev">← {{ macros.entry_label(prev_e) }}</a>{% endif %}</span>
+      <span>{% if next_e %}<a href="/entry/{{ next_e['slug'] }}" rel="next">{{ macros.entry_label(next_e) }} →</a>{% endif %}</span>
+    </nav>
+    {% endif %}
+    {{ macros.report_problem('entry', e['slug']) }}
+  </div>
+
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+{% if map_data_json %}
+{# MapLibre is 206 KB gzipped and is NOT loaded here. maps_lazy.js reads the
+   hashed URLs off the map container and fetches the library only once the map
+   is about to come into view (R-81, R-118). #}
+<script src="{{ asset('/static/js/maps_lazy.js') }}" defer></script>
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+<script src="{{ asset('/static/js/entry_map.js') }}" defer></script>
+{% endif %}
+<script src="{{ asset('/static/js/entry.js') }}" defer></script>
+{% endblock %}

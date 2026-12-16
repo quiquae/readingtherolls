@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="aalt-reader" id="aalt-reader">
+ <div class="aalt-bar">
+  <form method="get" action="/aalt/go" class="aalt-form aalt-form--bar">
+   <input id="aalt-c" name="c" placeholder="KB 27/477, m. 58d" autocomplete="off" aria-label="Citation">
+   <button type="submit">Open</button>
+  </form>
+  <p class="aalt-pos" id="aalt-pos" aria-live="polite">{{ roll_name }}</p>
+  <button type="button" id="aalt-copy">Copy</button>
+  <a id="aalt-out" href="{{ reader.aalt_page }}" target="_blank" rel="noopener">On AALT</a>
+ </div>
+ <div class="aalt-ruler" id="aalt-ruler" role="group" aria-label="Membranes of this side"></div>
+ <div class="aalt-main">
+  <div class="aalt-view" id="aalt-view" tabindex="0" aria-label="Frame">
+   <img id="aalt-img" alt="" draggable="false">
+   <p class="aalt-loading" id="aalt-loading">Loading the frame from AALT…</p>
+  </div>
+  <aside class="aalt-side">
+   <div class="aalt-turn">
+    <button type="button" data-go="pm" title="Previous membrane (left arrow)">&larr; Membrane</button>
+    <button type="button" data-go="nm" title="Next membrane (right arrow)">Membrane &rarr;</button>
+    <button type="button" data-go="pf" title="Previous frame (up arrow)">&uarr; Frame</button>
+    <button type="button" data-go="nf" title="Next frame (down arrow)">Frame &darr;</button>
+    <button type="button" data-go="flip" id="aalt-flip" title="Other face (F)">Flip</button>
+   </div>
+   <div class="aalt-tone">
+    <button type="button" data-zoom="in" title="Zoom in (+)">+</button>
+    <button type="button" data-zoom="out" title="Zoom out (-)">&minus;</button>
+    <button type="button" data-zoom="fit" title="Fit (0)">Fit</button>
+    <label>Light <input type="range" id="aalt-bright" min="50" max="200" value="100"></label>
+    <label>Contrast <input type="range" id="aalt-contrast" min="50" max="250" value="100"></label>
+   </div>
+   <h2 class="aalt-h">This membrane</h2>
+   <div class="aalt-strip" id="aalt-strip"></div>
+   <form class="aalt-confirm" id="aalt-confirm">
+    <span>This frame starts m.</span>
+    <input id="aalt-confirm-n" type="number" min="1" max="2000" aria-label="Membrane">
+    <span id="aalt-confirm-d"></span>
+    <button type="submit">Confirm</button>
+   </form>
+   <p class="aalt-note" id="aalt-note"></p>
+   <h2 class="aalt-h">This roll</h2>
+   <dl class="aalt-facts" id="aalt-facts"></dl>
+   <form class="aalt-pin" id="aalt-pin">
+    <input id="aalt-pin-note" placeholder="Note" aria-label="Pin note" maxlength="300">
+    <button type="submit">Pin</button>
+   </form>
+   <p class="aalt-keys">Keys: &larr; &rarr; membrane, &uarr; &darr; frame, F flip, / citation, C copy, P pin, + &minus; zoom, 0 fit. The browser's Back goes back a membrane.</p>
+   <p class="aalt-keys"><a href="/aalt/home">AALT reader home</a></p>
+  </aside>
+ </div>
+</div>
+<script type="application/json" id="aalt-data" nonce="{{ csp_nonce }}">{{ reader_json | safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('/static/js/aalt-reader.js') }}" defer></script>{% endblock %}

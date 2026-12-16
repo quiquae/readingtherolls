@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- WHO THE ROLLS PUT AROUND ONE PERSON, as cards.
+
+    Ground-up redesign, 2026-08-15, in the owner's words: "the connections
+    page still is messed up too (gets weirdly cut off, etc): this also need a
+    ground-up design rethink." The cut-offs were inherent to the old form -- a
+    fixed SVG viewBox with labels slid around inside it -- so the geometry is
+    gone, not patched. Parents, then marriages, then children, then the rest:
+    the order every genealogy reader already knows, with the scholarly half
+    kept: every card carries the rolls' own word for the tie, the years that
+    attest it, the count, and the site's three-word confidence.
+
+    Nothing here needs JavaScript. Every card is links; nothing can clip. -#}
+{% block content %}
+<article class="ms circle2">
+ <div>
+
+  <header class="page-head">
+    {{ macros.crumbs([('People', '/people'), (shown_name | whole_name, '')]) }}
+    <div class="kicker">The enrolled record · connections</div>
+    <h1>{{ shown_name | whole_name }}</h1>
+    <p class="deck">Named with <b>{{ "{:,}".format(total) }} {{ 'person' if total == 1 else 'people' }}</b> across <b>{{ "{:,}".format(focus.entries) }}</b> entr{{ 'y' if focus.entries == 1 else 'ies' }}.</p>
+    {{ macros.person_subnav(per['slug'], 'connections') }}
+  </header>
+
+  {%- if chips | length > 1 %}
+  <p class="chip-row">
+    <a class="chip{% if not kind %} on{% endif %}" href="{{ root }}">Everyone<span class="freq">{{ "{:,}".format(total) }}</span></a>
+    {%- for key, word in chips %}
+    <a class="chip{% if kind == key %} on{% endif %}" href="{{ root }}?kind={{ key }}">{{ word }}<span class="freq">{{ "{:,}".format(counts[key]) }}</span></a>
+    {%- endfor %}
+  </p>
+  {%- endif %}
+
+  {#- One card everywhere. The name opens that person's own tree (moving the
+      map); the evidence line opens the entries naming both. -#}
+  {% macro card(n) -%}
+  <li class="tcard tcard-{{ n.kind }}{% if n.certainty == 'uncertain' %} is-uncertain{% endif %}">
+    <span class="tcard-word">{{ n.word or n.certainty }}{% if n.word and n.certainty != 'exact' %} <span class="badge badge-{{ n.certainty }}">{{ n.certainty }}</span>{% endif %}</span>
+    <a class="tcard-name" href="{{ n.map }}" title="See who the rolls put around {{ n.name | whole_name }}">{{ n.name | whole_name }}</a>
+    <a class="tcard-src" href="{{ n.href }}" title="{{ n.reads }}">{{ n.span or '' }}{% if n.span %}, {% endif %}{{ n.entries }} entr{{ 'y' if n.entries == 1 else 'ies' }}</a>
+    {#- THE THIRD LINK ON THIS CARD IS GONE. It opened the earliest entry
+        naming both and read "first entry", while the life chart below -- moved
+        here from the profile on 2026-09-17 -- links THE SAME ENTRY as the
+        evidence for the same relationship, worded by what the entry is. One
+        destination, two wordings, which is the house rule this site holds
+        itself to (test_no_destination_is_offered_in_two_wordings).
+
+        The chart's is the better of the two, because it hangs off the
+        statement it is evidence for rather than off a name. Nothing is
+        unreachable: the card still links the person and their shared
+        entries. -#}
+  </li>
+  {%- endmacro %}
+
+  {%- set ups = nodes | selectattr('group', 'equalto', 'up') | list %}
+  {%- set marr = nodes | selectattr('group', 'equalto', 'marriage') | list %}
+  {%- set downs = nodes | selectattr('group', 'equalto', 'down') | list %}
+  {%- set kin = nodes | rejectattr('group', 'in', ['up', 'marriage', 'down', 'together']) | list %}
+  {%- set mates = nodes | selectattr('group', 'equalto', 'together') | list %}
+
+  <section class="figure">
+    <div class="figure-label">Entries naming them over time</div>
+    {{ macros.entry_filter(per_year, here, search_link,
+                           date_from, date_to, years=filter_span) }}
+  </section>
+
+  {#- EVERY DATED FACT ABOUT THIS PERSON, on the record's own years. It stood
+      on the profile page as "Dated facts about this person" with a sub-nav of
+      its own, above the entries, and it is the single largest block that page
+      carried. It belongs here: every row on it is a relationship -- a
+      marriage, a death bound, an office -- and a relationship is what this
+      page is about. Stage 4 cut list, docs/DESIGN.md. -#}
+  {% if lives_old or (marks and marks.marks) %}
+  <section class="lives figure" id="lives" aria-labelledby="lives-h">
+    <h2 id="lives-h" class="tree-h">Dated facts</h2>
+    {% if lives_old %}{{ macros.lifetimes(lives_old, per['slug'], span, marks, per_year) }}
+    {% else %}{{ macros.life_chart([], span, marks, per['slug'], per_year) }}{% endif %}
+    <p class="note">Years attested, not a lifespan.{% if lives_old and lives_old.undated %} {{ "{:,}".format(lives_old.undated) }} undated entries are on the profile and in its list.{% endif %}</p>
+  </section>
+  {% endif %}
+  <div class="cm-span"{% if not spans %} hidden{% endif %}>
+    {#- The lives the record can hold, as a row of chips. Taking a band takes
+        the man: each keeps only the people named in its years. A cut's own
+        year is already the start of the next band, so it is not repeated as a
+        link; a death that cut nothing is drawn as a bound, because the years
+        after it are his estate or the next man of the name. -#}
+    <p class="cm-foot">
+      {%- if spans and spans.cuts %}{{ spans.cuts + 1 }} men of this name: the
+      record is cut where the rolls name someone of this name alive after they
+      have buried one. Pick a life to keep only the people named in its years.
+      {%- elif spans %}One life, and the years after its end, which can be read
+      on their own.{% endif %}</p>
+    <p class="cm-strip">
+      {%- for b in (spans.bands if spans else []) %}
+      <a class="cm-band chip{% if b.on %} on{% endif %}" href="{{ b.href }}" title="{{ b.title }}"><span>{{ b.span }}</span></a>
+      {%- endfor %}
+      {%- set cutyears = (spans.marks if spans else [])
+          | selectattr('cut') | map(attribute='y') | list %}
+      {%- for m in (spans.marks if spans else []) %}
+      {%- if not m.cut and m.y not in cutyears %}
+      <a class="cm-cut cm-bound chip" href="{{ m.href }}"
+         title="{{ m.title }}"><span>after {{ m.y }}</span></a>
+      {%- endif %}
+      {%- endfor %}
+      {%- if spans and not spans.on_whole %}<a class="link-quiet" href="{{ spans.whole }}">whole record</a>{% endif %}
+    </p>
+  </div>
+
+  <div class="tree" aria-label="{{ shown_name }} and the {{ shown }} {{ 'person' if shown == 1 else 'people' }} the rolls name around them">
+    {%- if ups %}
+    <section class="tree-row">
+      <h2 class="tree-h">Parents</h2>
+      <ul class="tree-cards">{% for n in ups %}{{ card(n) }}{% endfor %}</ul>
+    </section>
+    {%- endif %}
+    {%- if marr %}
+    <section class="tree-row">
+      <h2 class="tree-h">Married</h2>
+      <ul class="tree-cards">{% for n in marr %}{{ card(n) }}{% endfor %}</ul>
+    </section>
+    {%- endif %}
+    {%- if downs %}
+    <section class="tree-row">
+      <h2 class="tree-h">Children</h2>
+      <ul class="tree-cards">{% for n in downs %}{{ card(n) }}{% endfor %}</ul>
+    </section>
+    {%- endif %}
+    {%- if kin %}
+    <section class="tree-row">
+      <h2 class="tree-h">Other kin</h2>
+      <ul class="tree-cards">{% for n in kin %}{{ card(n) }}{% endfor %}</ul>
+    </section>
+    {%- endif %}
+  </div>
+  {%- if ups or marr or downs %}
+  <p><a href="/person/{{ per['slug'] }}/family">Their family two generations up and down</a></p>
+  {%- endif %}
+
+  {%- if mates %}
+  <section class="tree-row">
+    <h2 class="tree-h">Named together</h2>
+    <p class="note">Measured from shared entries, most distinctive first.</p>
+    <ul class="tree-cards tree-mates">{% for n in mates %}{{ card(n) }}{% endfor %}</ul>
+  </section>
+  {%- endif %}
+
+  {%- if held > shown %}
+  <p class="note"><a
+    href="{{ search_link }}">{{ "{:,}".format(held - shown) }} more, in the entries</a></p>
+  {%- endif %}
+  {%- if conflicts %}
+  {#- A pair the rolls read two ways. Kept, folded, and each names the entry
+      it was read out of, which is the only thing that lets anybody settle it. -#}
+  <details class="fold cm-also">
+    <summary>Also read as, in {{ conflicts | length }} entr{{ 'y' if conflicts | length == 1 else 'ies' }}</summary>
+    <ul class="mini-list">
+      {%- for c in conflicts %}
+      <li><a href="/entry/{{ c.src }}">{{ c.word }} {{ c.name | whole_name }}{% if c.span %}, {{ c.span }}{% endif %}</a></li>
+      {%- endfor %}
+    </ul>
+  </details>
+  {%- endif %}
+  {%- if not nodes %}
+  <p class="note">No other person is named with this one{% if window %} in these years{% endif %}.</p>
+  {%- endif %}
+
+  <div class="page-foot">
+  {{ macros.report_problem('person', per['slug'],
+       about=(per['display_name'] or per['canonical_name']) ~ ', and who the rolls name with them.') }}
+  </div>
+ </div>
+</article>
+{% endblock %}

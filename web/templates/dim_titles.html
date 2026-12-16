@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+{% set titles_mode_help %}All words: every word you type must appear in the office (default). Exact phrase: the office must contain your text verbatim. Fuzzy: also tolerates misspellings (“sherif”, “glowcester”).{% endset %}
+<article class="ms titleslist2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">People and families</div>
+    <h1>Titles and offices</h1>
+    {{ macros.family_tabs('people', 'titles') }}
+  </header>
+<p class="muted">Offices usually held by one person at a time (earls and barons,
+sheriffs and escheators, bishops, abbots, keepers) with the people the rolls
+record holding each. Many-holder roles such as canon, knight or clerk are left
+out, as hundreds share them. Auto-extracted from the office phrases in the rolls:
+a finding aid, not an authoritative list (it is not a fasti).</p>
+
+{{ macros.search_box('/titles', 'tq', 'Search offices',
+   'an office, e.g. earl of Oxford, sheriff of Kent', q=q,
+   modes=mode_labels, mode=mode, mode_help=titles_mode_help) }}
+
+<p class="result-count"><span>{{ "{:,}".format(total) }} {{ 'office' if total == 1 else 'offices' }}{% if q %} matching “{{ q }}” <span class="muted">({{ mode_label | lower }})</span>{% endif %}{% if pages | default(1) > 1 %}, showing {{ "{:,}".format(first_shown) }} to {{ "{:,}".format(first_shown + (items | length) - 1) }}{% endif %}.</span></p>
+
+<ul class="mini-list cols-2">
+  {% for it in items %}
+  <li class="keep">
+    {% if it.slug %}<a class="link-quiet" href="/office/{{ it.slug }}" title="The full succession of holders"><strong>{{ it.title | sentence_case }}</strong> →</a>{% else %}<strong>{{ it.title | sentence_case }}</strong>{% endif %}
+    {% if it.n > 1 %}<span class="facet-n">{{ it.n }} holders</span>{% endif %}<br>
+{#- The holders here are a SAMPLE, not the succession: the query fetches six
+    and the row above says how many there really are. A "+1 more" disclosure
+    beside "131 holders" therefore claimed to hold the other 130 and opened
+    onto one name. Where the true count exceeds what is shown, the tail is a
+    LINK carrying the real remainder, and it goes to the office page, which
+    has all of them. The disclosure is kept only where the sample IS the
+    whole set, which is every office with six holders or fewer. -#}
+    {% set shown = it.holders[:5] %}
+    {% for h in shown %}<a href="/person/{{ h.slug }}">{{ h.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+{#- ONE DESTINATION, ONE WORDING. This used to be a second link to
+    /office/<slug>, which the title on the line above already links to, so
+    every row on this page offered the same page twice under two labels
+    ("Archbishop of Canterbury →" and "and 17 more →"). The remainder is a
+    FACT about the sample, so it is stated; the way there is offered once. -#}
+    {%- if it.n and it.n > shown | length and it.slug %}, <span class="muted">and {{ "{:,}".format(it.n - shown | length) }} more</span>
+    {%- elif it.holders | length > 5 %}<details class="more"><summary>+{{ it.holders | length - 5 }} more</summary>{% for h in it.holders[5:] %}, <a href="/person/{{ h.slug }}">{{ h.name }}</a>{% endfor %}</details>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if pages | default(1) > 1 %}{{ macros.page_nav(page, pages, page_url, 'Office pages') }}{% endif %}
+{% if q and not items %}
+<p>Nothing here is named “{{ q }}”. Offices are collected from the wording of
+  the entries themselves, so a post the rolls never spell out has no page.</p>
+{% if near %}
+<p>Closest names: {% for n in near %}<a href="/office/{{ n.slug }}">{{ n.title | sentence_case }}</a>
+  <span class="facet-n">{{ n.n }}</span>{{ ', ' if not loop.last }}{% endfor %}</p>
+{% endif %}
+{% if search_url %}<p><a class="link-quiet" href="{{ search_url }}">Search the
+  entry text for “{{ q }}” instead →</a></p>{% endif %}
+{% endif %}
+{#- A third wording of "report a problem", pointing at /about#contact rather
+    than at the report system, on a page that has no record to report: every
+    office here links to its own page, and that page carries the one form. -#}
+ </div>
+</article>
+{% endblock %}

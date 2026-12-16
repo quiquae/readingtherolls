@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE RECORD SERIES.
+
+    "What are the patent rolls" is a question this project can answer better
+    than anybody, and had no page for. The guide sites explain these records
+    without being able to show one; this page ends the explanation with the
+    records themselves.
+
+    Same division as the glossary, and for the same reason: the paragraph is
+    written and says so, everything numbered is counted from the corpus. -#}
+{% block content %}
+<article class="ms series2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Browse', '/browse'), ('Document types', '/document-types'), (facts.name, '')]) }}
+    <div class="kicker">A record series{% if series_meta.series %} · The National Archives {{ series_meta.series }}{% endif %}</div>
+    <h1>{{ facts.name }}</h1>
+  </header>
+
+{#- The definition first and nothing before it. An answer engine reads the
+    opening sentence to decide whether the page answers the question. -#}
+<p class="lede">{{ series_meta.note }}</p>
+
+<h2>What is here</h2>
+<p>This corpus holds <strong>{{ "{:,}".format(n) }}</strong> calendared
+  entr{{ 'y' if n == 1 else 'ies' }} from the {{ facts.name | lower }}{% if span %},
+  spanning <strong>{{ span }}</strong>{% endif %}, read from
+  <strong>{{ "{:,}".format(facts.volumes) }}</strong> printed
+  volume{{ 's' if facts.volumes != 1 }}.
+  {%- if series_meta.series %} The manuscript class at The National Archives is
+  <strong>{{ series_meta.series }}</strong>, which is where the original rolls are.{% endif %}</p>
+
+<p class="muted">What survives is not what was written: a series thin in one
+  reign may be a series whose volumes have not been read here yet.
+  <a href="/coverage">What is here, and what is not →</a></p>
+
+{% if acts %}
+<h2>What was enrolled in it</h2>
+<p class="muted">The commonest acts in this series, each defined in the
+  glossary.</p>
+<ul class="start-list">
+  {%- for a in acts %}
+  <li><a href="/glossary/{{ a.primary_type }}">{{ type_labels.get(a.primary_type, a.primary_type) }}</a>
+    <span class="muted">{{ "{:,}".format(a.n) }}</span></li>
+  {%- endfor %}
+</ul>
+{% endif %}
+
+{% if examples %}
+<h2>Entries to read</h2>
+<p class="muted">The earliest {{ examples | length }}, among the dates this
+  corpus will stand behind.</p>
+<ol class="mini-list">
+  {% for e in examples %}
+  <li>{{ macros.entry_line(e, date=(e['entry_date'] or e['raw_date_text'] or 'Undated'), tail=(e['head'] or '')[:150] ~ ('…' if (e['head'] or '')|length > 150 else '')) }}</li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+{% if vols %}
+<h2>The printed volumes</h2>
+<p class="muted">The calendars this series was read from. Each lists its own
+  entries in the order they are enrolled.</p>
+<ul class="start-list start-volumes">
+  {%- for v in vols %}
+  <li><a href="/volume/{{ v.volume_code }}">{{ v.title or v.volume_code }}</a></li>
+  {%- endfor %}
+</ul>
+{% endif %}
+
+<h2>On the description</h2>
+<p class="muted">The paragraph at the top is written, not measured, unlike
+  the counts, which are the corpus's own. For the records themselves:</p>
+<ul class="start-list">
+  {%- for g in guides %}
+  <li><a href="{{ g.url }}" rel="external">{{ g.label }}</a></li>
+  {%- endfor %}
+</ul>
+
+<p class="related-row">
+  <a href="/document-types">All the series, side by side →</a>
+  <a href="/glossary">Every act, defined →</a></p>
+ </div>
+</article>
+{% endblock %}

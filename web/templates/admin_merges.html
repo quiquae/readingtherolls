@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head">
+  <div class="kicker">Admin</div>
+  <h1>Merge requests</h1>
+</header>
+<p class="muted">User-submitted “these are the same person/family” suggestions.
+Apply the ones you trust by editing <code>data/person_overrides.json</code>
+(<code>merge_into</code> for people, <code>_families</code> for families, see
+<code>docs/PEOPLE.md</code>), then re-run <code>etl.people</code>.</p>
+
+{% if not reqs %}
+<p>No merge requests yet.</p>
+{% else %}
+<table class="data-table">
+  <thead><tr><th>When</th><th>Kind</th><th>Subject</th><th>Merge with</th><th>Note</th><th>Contact</th></tr></thead>
+  <tbody>
+    {% for r in reqs %}
+    <tr>
+      <td>{{ r['created_at'] }}</td>
+      <td><span class="type-tag">{{ r['kind'] }}</span></td>
+      <td>{{ r['subject'] }}</td>
+      <td>{{ r['target'] or '' }}</td>
+      <td class="note-cell">{{ r['note'] or '' }}</td>
+      <td>{{ r['contact'] or '' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

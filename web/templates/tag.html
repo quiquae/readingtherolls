@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE NODE OF THE SUBJECT TAXONOMY and the entries under it, rolled up its
+    subtree, sortable and paged so the whole set is reachable. -#}
+{% block title %}{{ node.label }} - tags - Reading the Rolls{% endblock %}
+{% block content %}
+<article class="ms tag2">
+ <div>
+
+  <header class="page-head">
+    <nav class="crumbs" aria-label="Broader tags">
+      <a href="/subjects">Subjects</a> › {% for a in node.ancestry %}<a href="/tag/{{ a.tag_id }}">{{ a.label }}</a> › {% endfor %}<span>{{ node.label[:1] | upper }}{{ node.label[1:] }}</span>
+    </nav>
+    <div class="kicker">A subject in the taxonomy</div>
+    <h1>{{ node.label }}</h1>
+    {#- SAY WHICH OF THE TWO KINDS OF EVIDENCE THIS IS.
+        249,694 of 251,617 index rows are confidence='inferred': the editor
+        cited a PAGE, and a page holds a median of six entries, so an index
+        line for "Murage, 281" files everything printed on page 281 here.
+        Before this, /tag/murage announced "1,733 entries" and 142 of them
+        said murage, which on a site whose whole claim is provenance is the
+        worst kind of quiet wrongness. The weaker rows still belong on the
+        page -- page proximity is evidence -- but they must not be counted as
+        though the subject were established for each one. -#}
+    {#- A NARROWER SUBJECT WITH NOTHING IN IT IS NOT SOMEWHERE TO GO. 33 of
+        the 6,121 taxonomy nodes hold no entries at all, and 14 parent pages
+        offered them as chips: /tag/occupation showed nine, /tag/status six,
+        /tag/admin two ("letters of attorney 0", "trent jurisdiction 0").
+        One list, used for the count AND the chips, so the deck cannot
+        promise more doors than the row opens. -#}
+    {%- set kids = (node.children or []) | selectattr('n') | list %}
+    <p class="deck"><span class="mono">{{ "{:,}".format(results.total) }}</span> entries{% if kids %}, gathering <span class="mono">{{ kids|length }}</span> narrower subject{{ '' if kids|length == 1 else 's' }}{% endif %}</p>
+    {#- The three weights etl.tagconfidence writes onto every row. The note
+        used to say only "N use the word, the rest are weaker", which put an
+        entry that shares a page with a better candidate in the same sentence
+        as one where nothing separates the entries at all. For murage that was
+        1,316 rows of the first kind and 274 of the second, described as one
+        thing. -#}
+    {%- set t = results.tiers or {} %}
+    {%- set said = (t.get('stated',0) + t.get('textual',0) + t.get('sole-on-page',0)) %}
+    {%- set sup = t.get('superseded', 0) %}
+    {%- set pg = t.get('page-only', 0) %}
+    {%- if t and said < results.total %}
+    <p class="note">
+      <span class="mono">{{ "{:,}".format(said) }}</span> say
+      &ldquo;{{ results.term }}&rdquo; and come first.
+      {%- if sup %} <span class="mono">{{ "{:,}".format(sup) }}</span> share a page
+      with an entry that does say it, so the printed index meant that one, not
+      this.{% endif %}
+      {%- if pg %} <span class="mono">{{ "{:,}".format(pg) }}</span> are on a page
+      the index filed under this subject with nothing to tell its entries
+      apart.{% endif %}</p>
+    {%- elif results.confirmed is defined and results.confirmed < results.total %}
+    <p class="note"><span class="mono">{{ "{:,}".format(results.confirmed) }}</span> of them
+      use the word &ldquo;{{ results.term }}&rdquo;, and are listed first. The rest are on
+      pages the printed index filed under this subject, which is weaker evidence: the
+      editors indexed a page, and a page carries several entries.</p>
+    {%- endif %}
+    {% if node.definition %}<p class="def">{{ node.definition }}</p>{% endif %}
+  </header>
+
+  {% if kids %}
+  <p class="children">
+    {% for k in kids %}<a class="chip" href="/tag/{{ k.tag_id }}">{{ k.label }} <span class="n">{{ k.n }}</span></a> {% endfor %}
+  </p>
+  {% endif %}
+
+  {%- set base_q = (('year_from=' ~ q.year_from ~ '&') if q.year_from else '') ~ (('year_to=' ~ q.year_to ~ '&') if q.year_to else '') -%}
+  <div class="list-head">
+    <span class="list-count"><b>{{ "{:,}".format(results.total) }}</b> entries{% if results.pages > 1 %}, page {{ results.page }} of {{ results.pages }}{% endif %}</span>
+    <span class="list-sort">sort
+      <a href="?{{ base_q }}sort=year" class="{{ 'on' if results.sort=='year' }}">earliest</a>
+      <a href="?{{ base_q }}sort=year-desc" class="{{ 'on' if results.sort=='year-desc' }}">latest</a>
+      <a href="?{{ base_q }}sort=length" class="{{ 'on' if results.sort=='length' }}">fullest</a>
+    </span>
+  </div>
+  <div id="entries">
+    {#- WHERE THE EVIDENCE CHANGES, marked once rather than on every row.
+        The note above says how many entries say the word and that they come
+        first; the list gave no sign of where that stopped. On /tag/murage
+        the 142nd entry is the last one whose text says "murage" and the
+        143rd is there because an index line cited its page -- a reader on
+        page 3 had no way to know which side of that they were on.
+
+        A LINE, NOT A BADGE. 1,591 badges down a page stop being a warning
+        and become the background; one divider at the boundary says the same
+        thing once. `says` is already computed per row and was unused. -#}
+    {%- set ns = namespace(prev=none) %}
+    {% for e in results.entries %}
+    {%- if not e.says and (ns.prev or ns.prev is none) %}
+    <p class="note tag-divider">Below here the printed index filed the
+      <em>page</em> under this subject. These entries do not use the word
+      themselves, and a page carries several entries.</p>
+    {%- endif %}
+    {%- set ns.prev = e.says %}
+    <article class="result{{ ' result--unsaid' if not e.says }}">
+      <div class="yr">{{ e.year or '-' }}</div>
+      <div class="result-body snippet"><a href="/entry/{{ e.slug or e.id }}">{{ e.snippet | fold_pf(e.slug) }}…</a></div>
+    </article>
+    {% else %}
+    <p class="note">No entries under this subject in the served corpus.</p>
+    {% endfor %}
+  </div>
+  {% if results.pages > 1 %}
+  {#- The default order goes unsaid: `sort` is a view parameter, so a page link
+      carrying sort=year said noindex while its canonical was the same page
+      without it (SEO audit, 10 December 2026). -#}
+  {{ macros.page_nav(results.page, results.pages, '?' ~ base_q ~ (('sort=' ~ results.sort ~ '&') if results.sort != 'year' else '') ~ 'page=', label='Pages of entries') }}
+  {% endif %}
+ </div>
+</article>
+{% endblock %}

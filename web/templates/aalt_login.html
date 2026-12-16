@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="ms aalt">
+ <header class="page-head">
+  <div class="kicker">Private</div>
+  <h1>AALT reader</h1>
+ </header>
+ {% if message %}<p class="aalt-msg" role="alert">{{ message }}</p>{% endif %}
+ <form method="post" action="/aalt/login" class="aalt-form">
+  <label for="aalt-pw">Password</label>
+  <input id="aalt-pw" name="password" type="password" autocomplete="current-password" autofocus required>
+  <button type="submit">Open</button>
+ </form>
+</article>
+{% endblock %}

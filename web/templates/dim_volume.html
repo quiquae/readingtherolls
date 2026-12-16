@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms volume2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Browse', '/browse'), (v['title'] | volume_title(v['volume_code']), '')]) }}
+    <div class="kicker">A printed volume</div>
+    <h1>{{ v['title'] | volume_title(v['volume_code']) }}</h1>
+    {%- set _lang = v['language'] if 'language' in v.keys() else None %}
+    {%- if _lang and _lang != 'english' %}
+    <p class="labels">{{ macros.language_badge(_lang) }}</p>
+    {%- endif %}
+  </header>
+<p>{{ v['roll_name'] }}, <a href="/king/{{ v['king_code'] }}">{{ v['king_name'] | king_dates }}</a>
+  {#- R-89: this read "1334-05-25 to 1418-12-11" under a heading that
+      already says "(1334 to 1418)". -#}
+  {% if v['date_range_start'] %}, {{ macros.daterange(v['date_range_start'], v['date_range_end']) }}{% endif %},
+  {{ (n_entries or 0) | count_of('entry', 'entries') }}.</p>
+{#- The years in the printed title are the editors'; the range beside them is
+    read out of the entries. Printing both as if they agreed, when they do
+    not, is the page asserting two different things at once. -#}
+{% if range_disagrees %}
+{#- NOT .entry-meta. That class is `display: flex; gap: ...`, a row of chips,
+    so a sentence inside it lays its own inline elements out as flex items:
+    this paragraph broke after "each one marked" and put a gap either side of
+    the <em>, because the browser was wrapping at flex-item boundaries and not
+    at word boundaries. .note is the class for muted prose, which is what this
+    is, and it is what the same sentence uses on the entry page. -#}
+<p class="note">The title gives
+  {{ range_disagrees.title[0] }} to {{ range_disagrees.title[1] }} and the dates
+  read from this volume run {{ range_disagrees.read[0] }} to
+  {{ range_disagrees.read[1] }}. The title is the editors' and settles what the
+  volume covers; the range is a machine reading of the margins, and where it
+  runs wider the ends are misread numerals, each one marked
+  <em>date: uncertain</em> on its own entry.</p>
+{% endif %}
+<p>
+  <a href="{{ search_link }}">Browse all entries in this volume →</a>
+  {#- The "start reading from the first entry as enrolled" link stood here,
+      and it is gone because the roster below now BEGINS with that entry:
+      the link existed to give a reader one way in when the page listed
+      nothing, and a list is a better way in than a link to its first row.
+
+      Leaving both broke the one-wording-per-destination rule
+      (test_one_link_per_destination) - the same entry was reached as
+      "Start reading from the first entry as enrolled (1275-05-03) →" and as
+      "1275-05-03", which is two names for one place on one page. The note
+      it carried, that "first" means first ON THE ROLL and not earliest by
+      date, is now said by the roster's own caption instead. -#}
+</p>
+
+{% if page_no %}
+{#- Where a footnote citing "p. 374" of this volume lands. The whole page, not
+    a first six: a printed page is a short list and cutting it would leave the
+    reader unable to tell which act the citation meant. -#}
+<section class="printed-page" aria-labelledby="pp-h">
+  <h2 id="pp-h">Printed page {{ page_no }}</h2>
+  {% if page_entries %}
+  <p class="muted">The {{ page_entries | length }} act{{ 's' if page_entries | length != 1 }} this
+    corpus reads from p. {{ page_no }} of this volume, in the order they are printed.</p>
+  <ol class="mini-list">
+    {% for e in page_entries %}
+    <li>{{ macros.entry_line(e, tail=(e['head'] or '')[:150] ~ ('…' if (e['head'] or '')|length > 150 else '')) }}</li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted">No entry in this corpus carries p. {{ page_no }} of this
+    volume, so the page cannot be shown. The volume itself is below.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{#- THE VOLUME'S ENTRIES. This page named a count and linked one entry, so
+    the relationship every reader comes here for - show me what is in this
+    volume - was the one thing it would not do. It is also 585,000 entry
+    pages with no internal link pointing at them, which is most of what
+    Search Console calls "Discovered - currently not indexed".
+
+    Paged, never cut: the count in the header is the whole volume and this
+    is a window on it, with the window's own position said out loud. -#}
+{% if roster %}
+<section class="volume-roster" aria-labelledby="vr-h">
+  <h2 id="vr-h">Entries in this volume</h2>
+  <p class="muted">{% if roster_pages > 1 %}Entries
+    <strong>{{ "{:,}".format((roster_page - 1) * roster_size + 1) }}</strong>
+    to <strong>{{ "{:,}".format([roster_page * roster_size, n_entries] | min) }}</strong>
+    of {{ "{:,}".format(n_entries) }}, in the order they are enrolled.{% else %}
+    All <strong>{{ "{:,}".format(n_entries) }}</strong> entr{{ 'y' if n_entries == 1 else 'ies' }}
+    read from this volume, in the order they are enrolled.{% endif %}</p>
+  <ol class="mini-list" start="{{ (roster_page - 1) * roster_size + 1 }}">
+    {% for e in roster %}
+    <li>{{ macros.entry_line(e, date=(e['entry_date'] or e['raw_date_text']), tail=(e['head'] or '')[:150] ~ ('…' if (e['head'] or '')|length > 150 else '')) }}</li>
+    {% endfor %}
+  </ol>
+  {% if roster_pages > 1 %}
+  {{ macros.page_nav(roster_page, roster_pages, '?page=', label='Pages of this volume') }}
+  {% endif %}
+</section>
+{% endif %}
+
+{% if ocr %}
+<section class="ocr-volume">
+  {#- Every noun in this block used to be "the Internet Archive" and every
+      reading "Tesseract". Fifteen volumes are neither: they were read from
+      the University of Iowa Libraries' Patent Rolls project, whose PDFs
+      arrived with their own text layer and were never re-read here.
+      `ocr.provider` and `ocr.read_here` carry the truth from
+      web/routes/dimensions.py, and the page-link sentence below is gated on
+      `ocr.leaves` because for those fifteen volumes it is nought. -#}
+  <p class="entry-meta"><span class="type-tag ocr-badge" title="This volume's text was read by machine from a public-domain scan at {{ ocr.provider }}{% if ocr.read_here %} (Tesseract){% else %}, and came with that scan rather than being re-read here{% endif %}; not yet human-verified.">Machine OCR, public domain, unverified</span></p>
+  <p class="muted">Read from the public-domain scan at {{ ocr.provider }}{% if meta.has_ref %}, not the reference edition text{% endif %}.
+    Of its <strong>{{ ocr.n }}</strong> machine-read entries, <strong>{{ ocr.dated }}</strong> carry a date and <strong>{{ ocr.placed }}</strong> an issuing place{% if ocr.review %}; <span class="type-tag ocr-review" title="Entries whose marginal date could not be read with confidence{% if ocr.mean_conf %}. Average OCR confidence across the volume: {{ ocr.mean_conf }}%{% endif %}.">⚑ {{ ocr.review }} flagged for review</span>{% endif %}.
+    {% if ocr.n and ocr.leaves >= ocr.n %}Each entry links to its scanned page so any word can be checked.{% elif ocr.leaves %}<strong>{{ "{:,}".format(ocr.leaves) }}</strong> of them link the scanned page they were read from; the rest record the membrane only.{% else %}Which page each entry was read from is not recorded for this volume, so the link goes to the book rather than to the page.{% endif %}</p>
+  <p class="ocr-links">
+    {% if ocr.reader_url %}<a href="{{ ocr.reader_url }}" rel="external">{% if ocr.identifier %}Read the scans at {{ ocr.provider }}{% else %}See this volume at {{ ocr.provider }}{% endif %} →</a>{% endif %}
+    {% if ocr.pdf_url %}, <a href="{{ ocr.pdf_url }}" rel="external">Download the volume PDF →</a>{% endif %}
+  </p>
+</section>
+{% endif %}
+
+{% if hands %}
+<section class="volume-hands" aria-labelledby="vh-h">
+  {#- Who made this volume, from data/aalt/volume_hands.csv. Two witnesses
+      kept apart: "Credited to" is the Internet Archive's record of the copy;
+      "Text prepared by" and "Index compiled by" are read by machine from the
+      volume's own preface, so they say so on hover. -#}
+  <h2 id="vh-h">The edition</h2>
+  <div class="facts">
+    {% if hands.text_by %}<div class="facts-row"><div class="facts-label">Text prepared by</div><div class="facts-values" title="Read from the volume's preface">{{ hands.text_by }}</div></div>{% endif %}
+    {% if hands.index_by %}<div class="facts-row"><div class="facts-label">Index compiled by</div><div class="facts-values" title="Read from the volume's preface">{{ hands.index_by }}</div></div>{% endif %}
+    {% if hands.credited_to %}<div class="facts-row"><div class="facts-label">Credited to</div><div class="facts-values">{{ hands.credited_to | replace('; ', ', ') }}</div></div>{% endif %}
+    {% if hands.copy_date %}<div class="facts-row"><div class="facts-label">Copy printed</div><div class="facts-values">{{ hands.copy_date }}</div></div>{% endif %}
+    {% if hands.scanned_by %}<div class="facts-row"><div class="facts-label">Scanned by</div><div class="facts-values">{{ hands.scanned_by }}</div></div>{% endif %}
+  </div>
+</section>
+{% endif %}
+
+{{ macros.report_problem('volume', v['volume_code']) }}
+
+{{ macros.citation_block(cite) }}
+ </div>
+</article>
+{% endblock %}

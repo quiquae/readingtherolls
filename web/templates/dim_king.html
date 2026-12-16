@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block head %}
+<script src="{{ asset('/static/vendor/chart.umd.js') }}" defer></script>{% endblock %}
+{% block content %}
+<article class="ms king2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Browse', '/browse'), ('Reigns', '/kings'), (m['name'], '')]) }}
+    <div class="kicker">A reign</div>
+    <h1>{{ m['name'] }}</h1>
+  </header>
+<p>{% if m['reign_start'] %}Reigned {{ m['reign_start'] | long_date }}{% if m['reign_end'] %} to {{ m['reign_end'] | long_date }}{% endif %}. {% endif %}
+{{ "{:,}".format(n) }} entr{{ "y" if n == 1 else "ies" }} in this corpus.
+<a href="{{ search_link }}">Search all entries from this reign →</a></p>
+{% if n_other %}
+<p class="muted">{{ "{:,}".format(n_other) }} of these are papal documents,
+granted by the pope and dated by his pontifical year. They are listed here
+because they fall within this reign, not because the English crown issued
+them.</p>
+{% endif %}
+
+<div class="counts-bar">
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(n) }}</span><span class="count-label">{{ 'Entry' if n == 1 else 'Entries' }}</span></div>
+  <div class="count-cell"><span class="count-num">{{ vols | length }}</span><span class="count-label">{{ 'Volume' if vols | length == 1 else 'Volumes' }}</span></div>
+  <div class="count-cell"><span class="count-num">{{ county_count }}</span><span class="count-label">{{ 'County' if county_count == 1 else 'Counties' }}</span></div>
+</div>
+{% if coverage %}
+<section class="topic-section" aria-labelledby="cov-h">
+  <h2 id="cov-h">What of this reign is here</h2>
+  <p class="muted note">Every published
+  calendar volume known for this reign, and where each one stands. A reign
+  listed with no records has not been skipped. <strong>No scan found
+  yet</strong> means we have not found one, not that none exists. These
+  volumes are out of Crown copyright; where the only text is another site's
+  transcription, the licence covers that transcription, not the printed
+  volume.
+  <a href="/coverage">All series, all reigns, year by year →</a></p>
+  {% set tot = coverage.totals %}
+  {% set n = coverage.volumes %}
+  <div class="cov-bar" role="img"
+       aria-label="{{ tot['processed'] }} of {{ n | count_of('volume') }} processed">
+    {% for state, cls in (('processed','done'), ('awaiting processing','wait'),
+                          ('no scan found yet','none'), ("another site's transcription",'lic')) %}
+    {% if tot[state] %}<span class="cov-seg cov-{{ cls }}"
+      style="width:{{ (100 * tot[state] / n) | round(1) }}%"
+      title="{{ tot[state] }} {{ state }}"></span>{% endif %}
+    {% endfor %}
+  </div>
+  <p class="muted note">
+    {%- set shown = [] %}
+    {%- for state, cls in (('processed','done'), ('awaiting processing','wait'),
+                          ('no scan found yet','none'), ("another site's transcription",'lic')) %}
+    {%- if tot[state] %}{% if shown %}, {% endif %}<span class="cov-key cov-{{ cls }}"></span>{{ tot[state] }} {{ state }}{% if shown.append(1) %}{% endif %}{% endif %}
+    {%- endfor %}
+  </p>
+  <table class="data-table compact">
+    <thead><tr><th scope="col">Series</th>
+      {% for s in ('processed', 'awaiting processing', 'no scan found yet', "another site's transcription") %}
+      <th scope="col">{{ s }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for name, b in coverage.series.items() %}
+      <tr><th scope="row">{{ name }}</th>
+        {% for s in ('processed', 'awaiting processing', 'no scan found yet', "another site's transcription") %}
+        <td>{{ b[s] or '' }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {# A volume nobody has scanned may still have had its years read here from
+     another copy, which the volume list below this table shows. Saying so is
+     the difference between a gap and a contradiction. #}
+  {% if coverage.totals['years_here'] %}
+  <p class="muted note">{{ coverage.totals['years_here'] }}
+  of the volumes counted above as not processed print years this corpus already
+  holds in full from another scan.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if vol_counts %}
+<p class="muted note">Volumes read:
+  {% for roll, c in vol_counts.items() %}{{ roll }} ({{ c }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
+
+{% if per_year %}
+<section class="figure">
+  <div class="figure-label">Entries over this reign</div>
+  {%- set _ser = [] %}{% for r in per_year %}{% set _ = _ser.append({'key': r['year'], 'n': r['n']}) %}{% endfor %}
+  {%- set _tot = _ser | map(attribute='n') | sum %}
+  {{ macros.lifebar([{'y0': _ser[0].key, 'y1': _ser[-1].key, 'n': _tot}],
+       (_ser[0].key, _ser[-1].key), series=_ser, axis=True, label="this reign") }}
+</section>
+{% endif %}
+
+<div class="topic-grid">
+  <section>
+    <h2>Where the seal sat</h2>
+    <ul class="mini-list">
+      {% for p in top_places %}
+      <li><a href="/place/{{ p['slug'] }}">{{ p['name'] }}</a> <span class="facet-n">{{ "{:,}".format(p['n']) }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h2>Top counties</h2>
+    <ul class="mini-list">
+      {% for c in top_counties %}
+      <li><a href="/county/{{ c['county'] | county_slug }}">{{ c['county'] }}</a> <span class="facet-n">{{ "{:,}".format(c['n']) }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+{% if acts %}
+<section class="topic-section">
+  <h2>What kind of act</h2>
+  <div class="chart-card"><div class="chart-box"><canvas id="king-acts" role="img" aria-label="Acts by type for this reign"></canvas></div></div>
+</section>
+{% endif %}
+
+<section class="topic-section">
+  <h2>Volumes</h2>
+  <table class="data-table">
+    <caption class="visually-hidden">Volumes for {{ m['name'] }}</caption>
+    <thead><tr><th scope="col">Volume</th><th scope="col">Roll</th>
+      <th scope="col">Entries from this reign</th></tr></thead>
+    <tbody>
+      {% for v in vols %}
+      <tr>
+        <th scope="row"><a href="/volume/{{ v['volume_code'] }}">{{ (v['title'] or v['volume_code']) | plain_dashes }}</a></th>
+        <td>{{ v['roll_name'] }}</td>
+        <td>{{ "{:,}".format(v['entry_count'] or 0) }}{% if v['volume_total'] and v['volume_total'] != v['entry_count'] %}
+          <span class="muted">of {{ "{:,}".format(v['volume_total']) }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<script type="application/json" id="king-data">{{ king_json | safe }}</script>
+{{ macros.citation_block(cite) }}
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+document.addEventListener("DOMContentLoaded", function () {
+  if (typeof Chart === "undefined") return;
+  var el = document.getElementById("king-data");
+  if (!el) return;
+  var d = JSON.parse(el.textContent);
+  var P = window.RollsPalette;
+  var INK = P.inkBlack, GOLD = P.accent, SOFT = P.accentSoft;
+  var yc = document.getElementById("king-year");
+  if (yc && d.per_year && d.per_year.length) {
+    new Chart(yc, { type: "line",
+      data: { labels: d.per_year.map(function (r) { return String(r.key); }),
+        datasets: [{ data: d.per_year.map(function (r) { return r.n; }),
+          borderColor: INK, backgroundColor: SOFT, fill: true, pointRadius: 0, tension: 0.18 }] },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, coverageMarks: { starts: false } },
+        scales: { y: { beginAtZero: true }, x: { ticks: { maxTicksLimit: 16 } } } } });
+  }
+  var ac = document.getElementById("king-acts");
+  if (ac && d.acts && d.acts.length) {
+    new Chart(ac, { type: "bar",
+      data: { labels: d.acts.map(function (r) { return r.label; }),
+        datasets: [{ data: d.acts.map(function (r) { return r.n; }), backgroundColor: INK }] },
+      // every act type named: a word axis that thins drops names silently
+      options: { responsive: true, maintainAspectRatio: false, indexAxis: "y",
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true }, y: { ticks: { autoSkip: false } } } } });
+  }
+});
+</script>
+{% endblock %}

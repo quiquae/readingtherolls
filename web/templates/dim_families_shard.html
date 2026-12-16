@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE LETTER OF THE ALPHABET, and every family under it.
+
+    /families orders by prominence and stops at 12,000 of 100,204, so 88,204
+    families were advertised in the sitemap and linked from nowhere. This is
+    the other axis: alphabetical, bounded, and complete. The count and the
+    window are printed separately, because a truncated list looks exactly
+    like a finished one.
+
+    Every family page lists its members, and 285,369 of 285,423 people in
+    this corpus belong to a family, so an alphabet that reaches every family
+    is an alphabet that reaches nearly every person. -#}
+{% block content %}
+<article class="ms familieslist2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Browse', '/browse'), ('Families', '/families'),
+                      (prefix | upper, '')]) }}
+    <div class="kicker">Families by name</div>
+    <h1>Families beginning “{{ prefix | upper }}”</h1>
+    {{ macros.family_tabs('people', 'families') }}
+  </header>
+
+<nav class="alphabet" aria-label="Families by first letter">
+  {%- for a in alphabet %}
+  {%- if a == prefix[:1] %}<span class="page-here" aria-current="page">{{ a | upper }}</span>
+  {%- else %}<a href="/families/{{ a }}">{{ a | upper }}</a>{% endif %}
+  {%- endfor %}
+</nav>
+
+{#- Said as two numbers on purpose: the bucket, and the part of it on this
+    page. The one kind of bug this page could have is claiming to be whole
+    when it is a slice. -#}
+<p class="muted">
+  {%- if pages > 1 %}
+  <strong>{{ "{:,}".format(total) }}</strong> families begin “{{ prefix | upper }}”.
+  Showing {{ "{:,}".format((page - 1) * size + 1) }} to
+  {{ "{:,}".format([page * size, total] | min) }}, alphabetically.
+  {%- else %}
+  All <strong>{{ "{:,}".format(total) }}</strong>
+  famil{{ 'y' if total == 1 else 'ies' }} beginning “{{ prefix | upper }}”,
+  alphabetically.
+  {%- endif %}
+  Each collects every spelling one surname is written under.</p>
+
+{% if deeper %}
+{#- Offered only where the bucket needs it (the route decides), so the tree
+    never grows a branch with nothing behind it. -#}
+<nav class="alphabet alphabet-deep" aria-label="Narrow by the next letter">
+  {%- for d in deeper %}
+  <a href="/families/{{ d.prefix }}">{{ d.prefix | upper }}<span class="muted"> {{ "{:,}".format(d.n) }}</span></a>
+  {%- endfor %}
+</nav>
+{% endif %}
+
+{#- index-stack, as /families is: the same five columns, and without it a
+    phone scrolled the table sideways and the Entries column sat off screen.
+    Each cell is written with no whitespace inside it, so a stacked cell
+    with nothing to say is :empty and prints no bare label. -#}
+<table class="data-table index-stack">
+  <caption class="visually-hidden">Families beginning {{ prefix | upper }},
+    with member counts, spellings, active dates and entries</caption>
+  <thead><tr><th scope="col">Family</th><th scope="col" class="fam-n">Members</th><th scope="col" class="fam-n">Spellings</th><th scope="col">Active</th><th scope="col" class="fam-n">Entries</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <th scope="row"><a href="/family/{{ r['surname_key'] }}">{{ r['label'] }}</a></th>
+      <td class="fam-n" data-label="Members">{{- "{:,}".format(r['members'] or 0) -}}</td>
+      <td class="fam-n" data-label="Spellings">{{- r['spellings'] or 1 -}}</td>
+      <td class="fam-years" data-label="Active">{%- if r['date_min'] and r['date_max'] %}{{ r['date_min'][:4] }}{% if r['date_max'][:4] != r['date_min'][:4] %} to {{ r['date_max'][:4] }}{% endif %}{% else %}Undated{% endif -%}</td>
+      <td class="fam-n" data-label="Entries">{{- "{:,}".format(r['entries'] or 0) -}}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if pages > 1 %}
+{{ macros.page_nav(page, pages, page_url, label='Pages of families beginning ' ~ (prefix | upper)) }}
+{% endif %}
+
+<p class="muted">Ordered by prominence instead?
+  <a href="/families">The families index →</a></p>
+ </div>
+</article>
+{% endblock %}

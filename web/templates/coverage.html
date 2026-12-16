@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms coverage2">
+ <div>
+<header class="page-head">
+  <div class="kicker">The record</div>
+  <h1>What is here, and what is not</h1>
+  {{ macros.family_tabs('records', 'coverage') }}
+</header>
+<p class="lead">Every record series in this corpus, reign by reign: the volumes
+read, the years they cover, the years they do not, and the published volumes
+still missing. Every figure on this page is counted from the corpus as the page
+loads.</p>
+
+<div class="counts-bar">
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(cov.volumes) }}</span><span class="count-label">Volumes read</span></div>
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(cov.entries) }}</span><span class="count-label">Entries</span></div>
+  <div class="count-cell"><span class="count-num">{{ cov.series | length }}</span><span class="count-label">Series</span></div>
+  {% if cov.has_inventory %}
+  <div class="count-cell"><span class="count-num">{{ cov.not_here }}</span><span class="count-label">Published volumes not here</span></div>
+  {% endif %}
+  {#- MOVED OFF THE FRONT PAGE with the rest of "what is here / what is not".
+      The per-series sections below have always counted their own gaps; what
+      only the front page had was the TOTAL, which is the figure that answers
+      "how much is missing" in one number. Summed over every series out of the
+      same _coverage_facts count, so it cannot disagree with the sections. -#}
+  {% if holdings and holdings.years_missing %}
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(holdings.years_missing) }}</span><span class="count-label">Years with no entry</span></div>
+  {% endif %}
+</div>
+{% if holdings and holdings.years_missing %}
+{#- Stated as a share of the same total, so the figure above cannot be misread
+    as a count of calendar years: a year missing from two series is two holes a
+    reader can fall into, and it is counted twice on purpose. -#}
+<p class="muted note">The series below span
+  {{ "{:,}".format(holdings.years_span) }} years between them, counting each
+  series separately.
+  {% if holdings.series | length == 1 %}The one series here has gaps in it.
+  {% elif holdings.series_with_gaps == holdings.series | length %}All
+  {{ holdings.series | length }} series have gaps in them.
+  {% else %}{{ holdings.series_with_gaps }} of the
+  {{ holdings.series | length }} series have gaps in them.{% endif %}</p>
+{% endif %}
+
+{#- The span this site quotes everywhere is the one it can defend. The corpus
+    serves more than that, and saying nothing about the difference was its own
+    untruth: a reader met an office holder dated 1001 with no way to learn
+    why. Counted at load, like everything else on this page. -#}
+{#- Only when the two spans actually differ. This section is a contrast, and
+    it was rendering whenever ANY entry sat outside its reign, so once the
+    repair pass withdrew the fabricated dates it printed "Every page here says
+    1199 to 1509 ... the dates it actually hands out run 1199 to 1509", set up
+    as a discrepancy and then giving the same number twice. Prose that explains
+    a problem the corpus no longer has is worse than silence, because a reader
+    trusts it and goes looking. -#}
+{% if meta.date_min_served and meta.n_outside_reign
+      and (meta.date_min_served[:4] != meta.date_min[:4]
+           or meta.date_max_served[:4] != meta.date_max[:4]) %}
+<div class="prose">
+  <h2>The span this site quotes, and the span it serves</h2>
+  <p class="note">Every page here says
+  <strong>{{ meta.date_min[:4] }} to {{ meta.date_max[:4] }}</strong>, the span
+  the corpus can defend, counted over the entries whose dates it is confident
+  of. A few dates fall outside it, running
+  <strong>{{ meta.date_min_served[:4] }} to {{ meta.date_max_served[:4] }}</strong>:
+  {{ "{:,}".format(meta.n_outside_reign) }} entries carry a
+  year the king they are filed under could not have enrolled. The series they
+  sit in tells them apart.</p>
+  <ul class="note">
+    {% for s in meta.outside_by_series %}
+    <li><strong>{{ s.series }}</strong>, {{ "{:,}".format(s.n) }}
+      {{ 'entry' if s.n == 1 else 'entries' }}, {{ s.from }} to {{ s.to }}.
+      {% if 'Papal' in s.series %}The Papal Registers begin with Innocent III
+      in 1198, before the English reign they are filed under, so these dates
+      are right; the reign beside them is there only to place them in English
+      time.{% else %}A year read off a damaged margin.
+      Every one of these is marked <em>date: uncertain</em> and can be checked
+      against its scanned page.{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="prose">
+  <h2>How to read this</h2>
+  <ul class="note">
+    <li>A reign appears under a series only where volumes of that series exist
+      for it. A reign you do not see under a series is not a gap: nothing was
+      published there to be missing.</li>
+    {#- Name it. It was "one bibliography" here and "the same bibliography"
+        further down, cited twice as though the reader had been told which. -#}
+    <li><strong>No scan found yet</strong> means we have not found one, not
+      that none exists. Our list of published volumes comes from the
+      <a href="http://aalt.law.uh.edu/">Anglo-American Legal Tradition</a>
+      inventory, and the Internet Archive keeps turning up scans that
+      inventory never listed.</li>
+    <li><strong>Awaiting processing</strong> means a scan has been found but not
+      yet read here. <strong>Another site's transcription</strong> means the
+      only digital text is someone else's transcription. The printed volumes
+      are Victorian and Edwardian government publications, long out of
+      Crown copyright, so the licence covers that transcription, not the
+      printed volume.</li>
+    <li>The year counts use only dates the corpus is confident of.
+      {{ "{:,}".format(cov.undated) }} {{ 'entry has' if cov.undated == 1 else 'entries have' }}
+      no year, or only an uncertain one, and {{ 'is' if cov.undated == 1 else 'are' }}
+      left out of them.</li>
+    {#- THE TWO THINGS MISSING FROM THIS CORPUS THAT ARE NOT YEARS, moved here
+        from the front page's fold with the rest of "what is not here". Both
+        survive the cut because each adds a way in rather than restating the
+        one-line caveat the front page keeps: the membrane names the original,
+        and the scan can be read back against the text. -#}
+    <li><strong>Not here: the rolls themselves.</strong> This is the printed
+      calendar, the editors' English summary, and it drops and compresses what
+      the manuscript says. Where the calendar gives the membrane, the entry names
+      it, so the original can be found. <a class="link-quiet" href="/about">How the corpus was made</a></li>
+    <li><strong>Not here: a checked text.</strong> Every reading is machine OCR of a
+      public-domain scan, and the people and families are matched by machine.
+      Each entry links to the scan it was read from, so any word can be
+      checked.</li>
+  </ul>
+</div>
+
+{% macro years_line(runs) -%}
+{% for g in runs %}{{ g.y0 }}{% if g.y1 != g.y0 %} to {{ g.y1 }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}
+{%- endmacro %}
+
+{% for s in cov.series %}
+<section class="topic-section" aria-labelledby="s-{{ s.code }}">
+  <h2 id="s-{{ s.code }}">{{ s.name }}</h2>
+  <p>{{ "{:,}".format(s.entries) }} entries from
+    {{ s.volumes }} volume{{ 's' if s.volumes != 1 }}, {{ s.y0 }} to {{ s.y1 }}.
+    <strong>{{ s.years_held }} of those {{ s.years_span }} years hold
+    entries.</strong></p>
+
+  {#- A run of years that holds entries is the entries: the band is the link
+      to them, so the reader can reach 1272 to 1279 of the Close Rolls without
+      going away and rebuilding it as a search. A run holding nothing has
+      nowhere to go and stays a plain band, which is the point of the page. -#}
+  <div class="cov-bar cov-years" role="group"
+       aria-label="{{ s.years_held }} of the {{ s.years_span }} years from {{ s.y0 }} to {{ s.y1 }} hold entries">
+    {% for b in s.bands %}{% set span = b.y0 ~ (' to ' ~ b.y1 if b.y1 != b.y0 else '') %}
+    {%- if b.held %}<a class="cov-seg cov-done" style="flex:{{ b.n }}"
+      href="/search?roll={{ s.code }}&amp;date_from={{ b.y0 }}&amp;date_to={{ b.y1 }}"
+      title="{{ s.name }}, {{ span }}: read these entries"
+      aria-label="{{ s.name }}, {{ span }}: read these entries"></a>
+    {%- else %}<span class="cov-seg cov-none" style="flex:{{ b.n }}"
+      title="{{ span }}, nothing here"></span>{% endif %}{% endfor %}
+  </div>
+  <p class="muted note">
+    <span class="cov-key cov-done"></span>years with entries (click a band to read them),
+    <span class="cov-key cov-none"></span>years with none,
+    <span>{{ s.y0 }} at the left, {{ s.y1 }} at the right</span></p>
+
+  {% if s.gaps %}
+  <p class="note">{{ s.years_span - s.years_held }} years hold no
+    entry of this series: <span class="muted">{{ years_line(s.gaps) }}</span></p>
+  {% else %}
+  <p class="note">Every year from {{ s.y0 }} to {{ s.y1 }} holds at
+    least one entry of this series.</p>
+  {% endif %}
+
+  {# One column for what is missing, saying which kind of missing it is: four
+     narrow columns of mostly-blank counts asked the reader to hold a legend
+     in their head to read a number. #}
+  <table class="data-table compact">
+    <caption class="visually-hidden">{{ s.name }} by reign</caption>
+    <thead><tr><th scope="col">Reign</th><th scope="col">Entries</th>
+      <th scope="col">Volumes read</th>
+      {%- if s.published %}<th scope="col" class="col-notyet">Published, not here</th>{% endif %}</tr></thead>
+    <tbody>
+      {# The reign name is the way in, because it is the widest thing in the
+         row: the year bands above are the same destination narrowed, and at
+         one pixel per year some of them cannot be hit at all. The count is
+         left as plain text so this destination is offered once, in one
+         wording. A reign with nothing in this series leads nowhere. #}
+      {% for r in s.reigns %}
+      <tr><th scope="row">{% if r.entries and r.code %}<a href="/search?roll={{ s.code }}&amp;king={{ r.code }}">{{ r.reign }}</a>{% else %}{{ r.reign }}{% endif %}</th>
+        <td>{{ "{:,}".format(r.entries) if r.entries else '' }}</td>
+        <td>{{ r.volumes or '' }}{% if r.volumes_shared %} <span class="muted">shared</span>{% endif %}</td>
+        {%- if s.published %}<td class="col-notyet">{% for st in states if st != 'processed' and r[st] %}{{ r[st] }} {{ st }}{{ ', ' if not loop.last }}{% endfor %}</td>{% endif %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted note">
+    {% if s.published %}
+    Entries and volumes are counted from the corpus; the last column counts
+    published volumes that are not in it.
+    {% if s.reigns | selectattr('volumes_shared') | list %}A volume marked
+    shared is filed under another reign and holds this one's entries too.{% endif %}
+    {% if s.years_here %}Of the {{ s.not_here }} not here,
+      {{ s.years_here }} cover only years this series already holds entries
+      for, so their absence leaves no year empty.{% endif %}
+    {% else %}
+    The list of published volumes does not cover this series, so what is
+    missing from it cannot be counted here.
+    {% endif %}
+  </p>
+</section>
+{% endfor %}
+
+
+<p class="muted note">Every volume read is listed, reign by reign, under
+  <a href="/kings">Reigns</a>.</p>
+
+ </div>
+</article>
+{% endblock %}

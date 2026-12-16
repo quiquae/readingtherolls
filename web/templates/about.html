@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms doc2">
+ <div>
+<div class="prose">
+<header class="page-head"><h1>About</h1></header>
+
+<h2>What this is</h2>
+<p>A research tool for the printed calendars of medieval England's royal
+records{% if meta.series %}, covering
+{% for s in meta.series %}{% if loop.last and not loop.first %} and {% elif not loop.first %}, {% endif %}the <em>{{ s.name }}</em>{% endfor %}{% endif %}{% if meta.date_max %},
+{# The reign was hardcoded prose beside a measured span, so it went on saying
+   “Henry III” after the volumes reaching back to John were read. Counted now,
+   like the span next to it. #}
+{% if meta.first_reign %}from the reign of {{ meta.first_reign }} into the{% else %}into the{% endif %}
+{{ ((meta.date_max[:2] | int) + 1) }}th century
+({{ meta.date_min[:4] }} to {{ meta.date_max[:4] }}){% endif %}{% if meta.n_outside_reign %},
+with {{ "{:,}".format(meta.n_outside_reign) }} entries dated outside the reign
+they are filed under (see “<a href="/coverage">what is here, and what is not</a>”){% endif %}. It turns the
+calendared entries into a single chronological, searchable corpus and adds
+what the printed calendars never had: every recorded act is separated and
+classified, people and families are traced across entries, places are mapped,
+and dates, subjects, themes and relationships can be searched.</p>
+{% if meta.has_ref %}
+<p>The text comes from two kinds of source, always labelled. The core is the
+calendars digitized by <a href="https://reference.example.org"
+rel="external">the reference edition</a>; around it, further public-domain
+volumes are read by machine (OCR) from Internet Archive scans, each such entry
+carrying a confidence score and a link to its scanned page. The printed General
+Indexes, the original editors' own name and place authority, are parsed and
+used as the standard against which spellings and identities are matched, and
+their subject headings are attached to the entries standing on the pages the
+editors cited. They indexed a page, not an entry, and a printed page holds
+several entries, so a heading reaches every entry on its page.</p>
+{% else %}
+<p>The text is read by machine (OCR) from public-domain scans of the printed
+calendar volumes at {{ macros.scan_archives(meta.scan_archives) }}. Every entry links to the scan it was read from (some
+only to the volume, where the page was not recorded), so any word can be
+checked against the original, and entries read by this site carry a
+confidence score. The printed General Indexes, the editors' own index
+of names and places, are the standard against which spellings and identities
+are matched. Their subject headings are attached to the entries on the pages
+the editors cited, so a search finds what the editors themselves thought worth
+indexing. They indexed a page, not an entry,
+and a printed page holds several entries, so a heading reaches every entry on
+its page.</p>
+{% endif %}
+{{ macros.iowa_acknowledgement(meta.scan_archives) }}
+<p>One particular aim is to recover the women of the rolls and follow their
+identities over time. A woman is often recorded under several names across her
+life: her father's surname, then her husband's (sometimes more than one). The
+site links those forms so she can be found under any of them and read as one
+life rather than several fragments.</p>
+
+<h2>Creagh Factor</h2>
+<div class="author-card">
+  <img class="author-photo" src="{{ asset('/static/img/creagh-factor.webp') }}"
+       width="140" height="140" alt="Creagh Factor" loading="lazy">
+  <p>This site is a digital humanities project, created entirely by Creagh
+  Factor. Creagh is a master's student at Oxford University (New College)
+  studying medieval literature, and previously studied at Stanford
+  University, where she pursued a dual major in English and Data Science.
+  She is passionate about digital humanities and making medieval data
+  accessible for researchers and the public. For suggestions, corrections,
+  or collaboration, use the “Report a problem” form on any record page (see
+  the <a href="#contact">contact section below</a>).</p>
+</div>
+
+<h2>Method</h2>
+<p>Rule-based code turns the calendar text into the corpus behind this site,
+in these stages, each of which can be inspected and run again:</p>
+<ul>
+  <li><strong>Reading.</strong> Public-domain volumes are read by machine
+  from their scans: most by this site's own OCR (Tesseract), the rest from the
+  text that came with the scan; the entry page says which. The date and place
+  printed in the margin are separated from the body text at a column line set
+  for each volume, every entry keeps its link to the scan, and a date
+  that cannot be read with confidence is left uncertain rather than guessed.
+  Weak pages are read a second time with different page-layout settings, and
+  the better reading is kept.</li>
+  {%- if catmus %}
+  <li><strong>Read again.</strong> {{ catmus.volumes }} volume{{ 's' if catmus.volumes != 1 }}
+  printed in the clerks' abbreviated Latin ({{ "{:,}".format(catmus.pages) }} pages)
+  {{ 'was' if catmus.volumes == 1 else 'were' }} read a second time by <a href="https://doi.org/10.5281/zenodo.10592716"
+  rel="external">CATMuS</a>, a model for early printed books that keeps the
+  printed abbreviations. On {{ "{:,}".format(catmus.entries) }} of their entries
+  the CATMuS reading is shown first, with the scan's own text below it.</li>
+  {%- endif %}
+  <li><strong>Dates.</strong> Each entry's date is given as a day in the Julian
+  calendar, worked out from the regnal year and feast day where needed, and
+  marked <em>exact</em>, <em>inferred</em> or <em>uncertain</em>.</li>
+  <li><strong>Places.</strong> Place names as printed are matched to a standard
+  form from a gazetteer; counties follow the printed General Index where it
+  gives them, and places abroad are treated as their own “county”. Each map
+  position records where it came from and how confident it is, and doubtful
+  ones are flagged rather than hidden.</li>
+  <li><strong>Acts.</strong> A single calendar entry often records several
+  discrete acts. Each is segmented and classified by its opening formula
+  (grant, pardon, protection, commission, and so on).</li>
+  <li><strong>Subjects and themes.</strong> Subject headings come from the
+  printed General Indexes, in the editors' own words, and reach the entries on
+  the pages they cite; more subjects are read from each entry's own words, and
+  a heading that reached an entry only through its page is shown as weaker.
+  Themes are broad groups this site defines by lists of words, offered as a
+  search filter (<a href="/help#themes">subjects and themes in How to
+  search</a>).</li>
+  <li><strong>Shorthand restored.</strong> The calendars compress runs of
+  identical grants, printing the first in full and the rest as “the like of
+  X.” Every such entry is linked to the grant whose terms it repeats, in both
+  directions, so an entry that cannot be read alone can be read in context.
+  Where a page break split one printed entry into two records, the halves are
+  rejoined.</li>
+  <li><strong>People, titles and kin.</strong> Names, offices and family
+  relationships are picked out by pattern, and the spellings of one person's
+  name, Latin and vernacular forms included, are grouped together. The printed General
+  Indexes' own cross-references (“Bello Campo. <em>See</em> Beauchamp”) are the
+  deciding authority wherever the editors recorded one. Each member of a family
+  is displayed under the spelling that family is best known by, while every
+  spelling the rolls actually use is kept and searchable. Offices are
+  recorded as “<em>office</em> of <em>place</em>” where stated.</li>
+  <li><strong>Women's identities.</strong> A married woman is linked under both
+  her natal and marital surnames so she reads as one life across the rolls.</li>
+  <li><strong>Related enrolments.</strong> Entries that are repeats of one
+  another are linked (see below).</li>
+  <li><strong>Association.</strong> The people most often named alongside a
+  place or a person are ranked by how distinctive the association is, not by
+  raw frequency, so a locally important figure is not buried beneath the names
+  that appear everywhere.</li>
+  <li><strong>Search.</strong> Full-text search ranks by relevance. When nothing
+  matches exactly, close and sound-alike medieval spellings are offered instead,
+  clearly labelled.</li>
+</ul>
+<h3 id="related-enrolments">Related enrolments</h3>
+<p>The rolls repeat themselves: the same instrument is sometimes enrolled twice,
+re-enrolled on another roll, or issued again later. Where two entries record one
+act, the entry page links them and labels the relationship <strong>enrolled
+again, same words</strong>, <strong>enrolled again, reworded</strong>, or
+<strong>issued again later</strong>, and says where the second one sits: on the
+same roll, in another volume of this series, or on a different roll.</p>
+<p><strong>Matching text alone does not show that an act was enrolled twice.</strong>
+Some printed volumes are in this corpus more than once, because the Internet
+Archive holds several scans of the same book. So two entries with the same
+words are usually one act read twice, and a link that promised a second act
+and showed the same one would be worse than no link. Every pair found by its
+text is therefore checked first: are the two volumes scans of one printed book, is
+this one page fetched twice, is this one date read two ways from one margin?
+Most pairs are set aside at that step, and each one set aside is written to a
+file with both entries named and the reason given, so the decision can be
+checked and both entries stay reachable.{% if links %} Repetitions linked after
+that check: <strong>{{ "{:,}".format(links.repetition) }}</strong>.{% endif %}</p>
+<p>Where the original editors themselves noted a duplicate (“<em>Vacated because
+otherwise below</em>”), the link is marked <em>editor-noted</em>, and for two
+entries with the same date that note is the only evidence accepted.
+{% if links and links.marked_entries %}The note is on
+<strong>{{ "{:,}".format(links.marked_entries) }}</strong> entries and
+{% if links.editor_attested %}<strong>{{ "{:,}".format(links.editor_attested) }}</strong>
+links carry it{% else %}no link carries it yet: the machine reading splits the
+note in the margin off as an entry of its own, so most of these notes stand
+alone with nothing to match against. Each is shown on the entry page that
+carries it until it can be linked{% endif %}.{% endif %}</p>
+<h3 id="entry-citations">Earlier acts an entry refers to</h3>
+<p>The calendars often say what an act refers to: “<em>Inspeximus and confirmation of
+letters patent dated 13 June, 28 Edward I</em>”. That names an earlier document and
+its date, the date falls within the reign named, and the earlier act is often in
+this corpus. These references are followed, and each link is shown with the
+words it was read from, so a reader can check it against the roll. A date alone
+is not a reference: the entry must name an earlier document, that document must
+come first, and the two must share words distinctive enough to count as
+evidence.{% if links %} References matched to an entry:
+<strong>{{ "{:,}".format(links.citation) }}</strong>.{% endif %} The rest are counted as gaps rather
+than guessed at: a series this corpus does not hold, nothing on that date, or
+nothing distinctive in common.</p>
+<p>A confirmation summarises the act it confirms, so the two texts do not match
+word for word, and no similarity figure is shown for these links: it would
+understate a true link.</p>
+{% if links %}
+<p>Every one of these {{ "{:,}".format(links.total) }} links is marked
+<strong>probable</strong> or <strong>possible</strong> by the software{% if links.possible %}
+({{ "{:,}".format(links.possible) }} are possible){% endif %}.
+<em>Confirmed</em> is a person's word, and the software never writes it.</p>
+{% endif %}
+<p>Everything extracted is auto-generated and unverified unless a profile is
+explicitly marked <span class="badge badge-exact">✓ verified</span>; the entry
+text itself is always the digitized calendar, shown verbatim.</p>
+
+<h2>Use of AI</h2>
+<p>AI-assisted coding tools were used in building this site's software. No
+large language model touches the data itself: every entry shown is the
+digitized calendar text, and all extraction and linking (dates, places,
+people, relationships) is done by deterministic, rule-based code that can be
+inspected and re-run. Nothing in the corpus is AI-generated or AI-paraphrased.</p>
+
+{% if meta.has_ref %}
+<h2>Relationship to REF and the archives</h2>
+<p>This is an independent, non-commercial academic project. It is not
+affiliated with, or endorsed by, the Internet Archive, or The National Archives. It
+complements those resources; it does not replace them. Entries sourced from
+REF link back to REF as the canonical text; machine-read entries link to the
+public-domain scan they were read from.</p>
+{% else %}
+<h2>Relationship to the archives</h2>
+<p>This is an independent, non-commercial academic project. It is not
+affiliated with, or endorsed by, the Internet Archive or The National
+Archives. The printed calendars remain the canonical scholarly editions and
+the original rolls at The National Archives the ultimate authority; every
+entry links to the public-domain scan it was read from.</p>
+{% endif %}
+
+<h2 id="api">API</h2>
+<p>Read-only JSON mirrors of the main pages, for programmatic and academic use
+(rate-limited; please be gentle and cache). The machine-readable catalogue is
+<a href="/.well-known/api-catalog"><code>/.well-known/api-catalog</code></a>;
+robots.txt asks crawlers not to index the JSON, which is for programs, not
+search results.</p>
+<ul>
+  <li><code>GET /api/search</code>, same parameters as <a href="/search?advanced=1">advanced search</a>:
+    <code>q</code>, <code>king</code> (repeatable), <code>roll</code>, <code>date_from</code>,
+    <code>date_to</code>, <code>location</code>, <code>county</code>,
+    <code>feast</code>{% if not meta.has_feasts %} (accepted, but no entry in
+    the corpus records a feast day yet, so it matches nothing){% endif %},
+    <code>person</code>, <code>page</code>.</li>
+  <li><code>GET /api/entry/{slug}</code>, full entry with citation and linked people.</li>
+  <li><code>GET /api/stats</code>, aggregate counts (per year, month, feast, roll type), same filters as search.</li>
+  <li><code>GET /api/places</code> (also <code>/api/places.json</code>), geocoded places with entry counts.</li>
+  <li><code>GET /api/suggest?q=</code>, search-box completions (names, places, headings).</li>
+  <li><code>GET /api/person/{slug}/network</code> and <code>GET /api/person-circle/{slug}</code>,
+    the people the rolls name alongside one person, with how many entries name
+    each pair.</li>
+  <li><code>GET /api/family/{key}/network</code>, the same for a family.</li>
+  <li><code>GET /api/place-network/{slug}</code>, places named together.</li>
+  <li><code>GET /api/itinerary.json</code>, <code>GET /api/itinerary/route</code>,
+    <code>GET /api/itinerary/network</code> and <code>GET /api/journey.json</code>,
+    the dated movements behind the <a href="/map">map</a>.</li>
+</ul>
+
+<h2 id="contact">Contact</h2>
+<p>For questions and corrections, use the <strong>“Report a problem”</strong>
+form at the foot of any entry, person, place, family, office or volume page.
+It reaches the editor directly, and you can leave your email in the form if
+you would like a reply. For anything else, including collaboration and data
+requests, write to
+<a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+{% if support_url %}<p>The site is free to use and carries no advertising. If it
+helps your work, you can <a href="{{ support_url }}" rel="external">support it
+on Ko-fi</a>.</p>{% endif %}
+
+<hr>
+
+<h2 id="data-quality">Data quality &amp; statistics</h2>
+<p>Corpus built {{ meta.build_day }}, {{ "{:,}".format(meta.entry_count) }} entries
+{%- if meta.date_min %}, {{ meta.date_min | long_date }} to {{ meta.date_max | long_date }}{% endif %}.
+These and every other figure on this page are counted afresh with each
+rebuild, so they always describe the data being served.</p>
+{# The build report was stamped into `meta` by one pass and read by nobody
+   else, so it froze: it was still publishing 108,564 entries and four
+   monarchs, under the sentence above promising these figures are never
+   stale, while the same page said 407,594. A figure that cannot keep its
+   own promise is worse than no figure, and every number it carried is
+   counted live elsewhere on this page or on /coverage. #}
+
+<h3>Known limitations</h3>
+<ul>
+  <li>Dates are given in the Julian calendar, as the sources date them; many are
+  <em>inferred</em> from regnal years and feast days rather than stated outright.</li>
+  <li>Coverage is uneven{% if meta.has_ref %}: the core is the reference edition's calendars, extended by newly machine-read public-domain
+  volumes that carry the Patent and Close Rolls deep into the fifteenth century
+  and add the Fine Rolls, Papal Registers and Inquisitions{% else %}: volumes
+  were read as public-domain scans were found, so some reigns are densely
+  covered and others not yet{% endif %}. Every entry links to its scan, and
+  those read by this site carry a confidence score;
+  <a href="/coverage">what is here, and what is not</a> sets out every series
+  reign by reign, with the years each one holds and the years it does not.</li>
+  {% if facts %}
+  <li>{{ facts.dated_pct }}% of entries carry a resolved date and
+  {{ facts.membrane_pct }}% a membrane reference. The remainder are entries
+  whose source did not state one, or whose marginal date the machine could not
+  read with confidence.</li>
+  <li>{{ "{:,}".format(facts.places_mapped) }} of
+  {{ "{:,}".format(facts.places) }} places are on the map. Places are mapped
+  cautiously, and a doubtful position is flagged rather than hidden.</li>
+  <li>{{ "{:,}".format(facts.people) }} people are extracted automatically.
+  Each record is a name as the rolls use it, which may gather more than one
+  individual of that name. Only profiles marked
+  <span class="badge badge-exact">✓ verified</span> have been checked by hand.</li>
+  {% endif %}
+  <li>A minority of machine-read entries stop mid-sentence, where the OCR
+  lost a line at a page or column break. These are flagged on the entry as
+  <em>text: incomplete</em>, beside the scanned page, rather than presented
+  as complete.</li>
+  <li>The same instrument was sometimes enrolled more than once by the clerks
+  themselves. Repeated enrolments are grouped in search results rather than
+  shown as separate finds.</li>
+</ul>
+</div>
+
+ </div>
+</article>
+{% endblock %}

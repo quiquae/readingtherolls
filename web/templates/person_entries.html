@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE PERSON'S ENTRIES, ORGANISED.
+
+    The profile page answers "who is this". This one answers the question a
+    heavily-recorded name actually raises: which of these hundreds do I want.
+    So the ways in come first, the chosen one is stated in a sentence, and then
+    the entries, paged, so nothing on this page is a cut list. -#}
+{% block content %}
+<article class="ms pentries2">
+ <div>
+
+  <header class="page-head">
+    {{ macros.crumbs([('People', '/people'), (shown_name | whole_name, '')]) }}
+    <div class="kicker">The enrolled record · entries</div>
+    <h1>{{ shown_name | whole_name }}</h1>
+    {%- if chosen %}
+    <p class="deck"><b>{{ "{:,}".format(total) }}</b> of <a href="/person/{{ per['slug'] }}/entries">{{ "{:,}".format(all_entries) }} entries</a>, in this reading.</p>
+    {%- else %}
+    <p class="deck">Named in <b>{{ "{:,}".format(all_entries) }}</b> entr{{ 'y' if all_entries == 1 else 'ies' }}. Pick a way in, or read them all in date order below.</p>
+    {%- endif %}
+    {{ macros.person_subnav(per['slug'], 'entries') }}
+  </header>
+
+  {#- What the reader has chosen, said in words before any list. Where the pair
+      is one the editors themselves call kin, the claim and the entry it was read
+      out of arrive together: a relationship shown without its source is an
+      assertion the reader cannot check. -#}
+  {% if chosen %}
+  <p class="note chosen-way">
+    {%- if chosen.key == 'with' %}Entries naming both {{ shown_name | whole_name }}
+      and <a href="{{ chosen.href }}">{{ chosen.label | whole_name }}</a>.
+    {%- elif chosen.key == 'office' %}Entries in which the roll calls
+      {{ shown_name | whole_name }} <a href="{{ chosen.href }}">{{ chosen.label }}</a>.
+    {%- elif chosen.key == 'king' %}Entries enrolled under
+      <a href="{{ chosen.href }}">{{ chosen.label }}</a>.
+    {%- elif chosen.key == 'decade' %}{{ chosen.lead }}
+      {% if chosen.href %}<a href="{{ chosen.href }}">{{ chosen.label }}</a>{% else %}{{ chosen.label }}{% endif %}.
+    {%- elif chosen.key == 'place' %}Entries issued at
+      <a href="{{ chosen.href }}">{{ chosen.label }}</a>.
+    {%- else %}Entries of the kind
+      <a href="{{ chosen.href }}">{{ chosen.label | lower }}</a>.
+    {%- endif %}
+  </p>
+  {% if pair %}
+  <p class="pair-claim">
+    {%- if pair.role %}The rolls call {{ shown_name | whole_name }}
+      <strong>{{ pair.role }} of {{ pair.name | whole_name }}</strong>{% if pair.role_uncertain %}, on an uncertain reading{% endif %}.
+      {% if pair.role_src %}<a href="/entry/{{ pair.role_src }}">The entry that says so →</a>{% endif %}
+    {%- elif pair.basis == 'stated' %}The editors state a relationship between
+      these two, which this record does not name.
+    {%- else %}The editors state no relationship between these two. They are here
+      because the rolls name them together.
+    {%- endif %}
+    {%- if pair.confidence %}
+    <span class="pair-conf">How sure this pairing is:
+      {{ macros.edge_confidence(pair.confidence, edge_help) }}.
+      {{ edge_help.get(pair.confidence, '') }}</span>
+    {%- endif %}
+    {%- if pair.narrowed %}
+    <span class="pair-conf">Measured over the years {{ pair.window_first }} to
+      {{ pair.window_last }}, where the two are densest: these records hold more
+      attestations than one lifetime can cover.</span>
+    {%- endif %}
+  </p>
+  {% endif %}
+  {% endif %}
+
+  {{ macros.ways_in(axes, edge_help,
+     intro='Each chip opens the entries it counts. One way at a time; to combine them, use the search.') }}
+
+  <div class="list-head">
+    <span class="list-count"><b>{{ "{:,}".format(total) }}</b> {% if chosen %}entr{{ 'y' if total == 1 else 'ies' }} in this reading{% else %}entries, the whole record{% endif %}, in date order</span>
+  </div>
+  {% if not entries %}
+  <p class="note">No entries match this way in. <a href="/person/{{ per['slug'] }}/entries">Return to the whole record.</a></p>
+  {% endif %}
+  {#- The same row as a search result: the date, the place and the date's
+      confidence in the margin, the reading in the text column. -#}
+  <ol class="results result-list" id="entries">
+  {% for r in entries %}
+    <li class="result" data-year="{{ (r['entry_date'] or '')[:4] or 0 }}">
+      <div class="result-margin">
+        <span class="yr">{% if r['entry_date'] %}<time datetime="{{ r['entry_date'] }}">{{ r['entry_date'] | long_date }}</time>{% else %}Undated{% endif %}</span>
+        {% if r['place_name'] %}<span>{{ r['place_name'] }}</span>{% endif %}
+        {{ macros.confidence_badge(r['date_confidence'], CONFIDENCE_HELP) }}
+      </div>
+      <div class="result-body"><a class="result-h" href="/entry/{{ r['slug'] }}?person={{ per['slug'] }}"><span class="result-snippet">{{ r['preview'] | fold_pf(r['slug']) }}…</span></a></div>
+    </li>
+  {% endfor %}
+  </ol>
+  {% if pages > 1 %}
+  {{ macros.page_nav(page, pages, page_url) }}
+  {% endif %}
+
+  <div class="page-foot">
+    {{ macros.report_problem('person', per['slug']) }}
+  </div>
+ </div>
+</article>
+{% endblock %}

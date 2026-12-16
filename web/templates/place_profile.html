@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block title %}{{ id.name }}{% if id.county %}, {{ id.county }}{% endif %} - {{ site_name or "Reading the Rolls" }}{% endblock %}
+
+{#
+  The place page, on the spine and the person page's twin. Structured facts up
+  top; then the entries issued here over time as one line per year, with a range
+  you DRAG to narrow them (the shared entry_filter timebar - works without
+  JavaScript, filters the whole set, not the drawn rows); then the entries
+  themselves. What a place gathers - the people named here, its spellings, its
+  offices and houses, the court's comings and goings - is kept under the
+  "explore" disclosures: amateur-clean by default, historian-deep on a click.
+
+  Manuscript palette shared from _manuscript.html; the site's own fonts.
+#}
+
+
+{% block content %}
+{# one query fragment reused by the sort links and the pager, so a narrowed
+   window survives a re-sort or a page turn #}
+{%- set base_q = (('date_from=' ~ q.date_from ~ '&') if q.date_from else '')
+   ~ (('date_to=' ~ q.date_to ~ '&') if q.date_to else '') -%}
+<article class="ms place2">
+ <div>
+
+  <header class="page-head">
+    {{ macros.crumbs([('Places', '/places'), (id.name, '')]) }}
+    <div class="kicker">A place in the rolls</div>
+    <h1>{{ id.name }}</h1>
+    <p class="deck"><span class="mono">{{ (id.n_entries or 0) | count_of('entry', 'entries') }}</span> issued here{% if id.y0 %}, <span class="mono">{{ id.y0 }}{% if id.y1 and id.y1 != id.y0 %} to {{ id.y1 }}{% endif %}</span>{% endif %}.</p>
+    {# THE FOLD, STATED. This page is not a merge victim: the reading stands,
+       the URL still resolves, and the sentence says what the record is. #}
+    {% if fold_head %}
+    <p class="note">&ldquo;{{ id.name }}&rdquo; is <a href="/place/{{ fold_head.slug }}">{{ fold_head.name }}</a> as read on these pages. The reading is kept as the source has it; {{ fold_head.name }} counts these entries with its own.</p>
+    {% endif %}
+    {% if id.religious or id.geo_uncertain %}
+    <p class="labels">
+      {% if id.religious %}<span class="label" title="The rolls name a religious house at this place.">religious house</span>{% endif %}
+      {% if id.geo_uncertain %}<span class="badge badge--inferred" title="The coordinates were matched by machine and nothing has checked them.">location uncertain</span>{% endif %}
+    </p>
+    {% endif %}
+  </header>
+
+  {% if id.county or id.lat is not none or offices %}
+  <section class="facts">
+    {% if id.county %}
+    <div class="facts-row"><span class="facts-label">County</span><span class="facts-values">
+      <a href="/county/{{ id.county | county_slug }}">{{ id.county }}</a>
+      {% if index_named %}<span class="n">as the printed General Index gives it</span>{% endif %}
+    </span></div>
+    {% endif %}
+    {% if id.lat is not none %}
+    {% set gsrc = {'os_gazetteer': 'matched against the Ordnance Survey gazetteer', 'manual': 'placed by hand by the site author', 'index_xref': 'inferred from a printed General Index cross-reference'} %}
+    <div class="facts-row"><span class="facts-label">Located</span><span class="facts-values">
+      <span class="mono">{{ "%.3f"|format(id.lat) }}, {{ "%.3f"|format(id.lon) }}</span>
+      <span class="n">{{ gsrc.get(id.geo_source, id.geo_source or 'unattributed') }}; check it before relying on it</span>
+    </span></div>
+    {% endif %}
+    {% if offices %}
+    <div class="facts-row"><span class="facts-label">Offices</span><span class="facts-values">
+      {% for o in offices[:12] %}<a class="chip" href="/office/{{ o.slug }}">{{ o.title | sentence_case }}{% if o.n > 1 %} <span class="n">{{ o.n }}</span>{% endif %}</a>{% endfor %}
+      {% if offices | length > 12 %}<details class="fold"><summary><span class="lab">And {{ offices | length - 12 }} more offices</span></summary><div class="body">{% for o in offices[12:] %}<a class="chip" href="/office/{{ o.slug }}">{{ o.title | sentence_case }}{% if o.n > 1 %} <span class="n">{{ o.n }}</span>{% endif %}</a>{% endfor %}</div></details>{% endif %}
+    </span></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if map_data_json %}
+  <div id="entry-map" class="map map-small chart-box" data-maplibre-js="{{ asset('/static/vendor/maplibre-gl.js') }}" data-maplibre-css="{{ asset('/static/vendor/maplibre-gl.css') }}" role="img" aria-label="Map showing {{ id.name }}"></div>
+  <script type="application/json" id="map-data">{{ map_data_json | safe }}</script>
+  {% endif %}
+
+  {# the hero + the filter: entries issued here as one line per year, a range
+     you drag #}
+  <section class="figure">
+    <div class="figure-label">Entries issued here over time</div>
+    {{ macros.entry_filter(series, here, search_href=search_href,
+         date_from=q.date_from, date_to=q.date_to, label="these entries", years=years) }}
+  </section>
+
+  <div class="folds">
+    {#- The lift-ranked list where the place is distinctive enough for it, the
+        raw most-named list where lift says nothing (a place naming each person
+        once has no distinctive names), the precomputed count where the place is
+        too big to rank live. The people are always shown one way or another. -#}
+    {%- set people = associated if associated else (summary.top_people if summary else []) -%}
+    {% if people %}
+    {%- set pshown = people[:15] -%}
+    <details class="fold" open><summary><span class="lab">People named here</span> <span>{{ pshown|length }}{% if summary and summary.people_total and summary.people_total > pshown|length %} of {{ "{:,}".format(summary.people_total) }}{% endif %}</span></summary>
+      <div class="body">
+        <p class="why">The people named in entries issued here{% if associated %}, ranked by how distinctively each is tied to it rather than by raw count{% endif %}.</p>
+        {% for a in pshown %}<a href="/person/{{ a.slug }}">{{ a.name }}</a>{% if a.here is defined %} <span class="n" title="Named in {{ a.here }} of this place's entries.">{{ a.here }}×</span>{% elif a.n is defined %} <span class="n">{{ a.n }}×</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+        {% if summary and summary.people_total and summary.people_total > pshown|length %}<p class="note"><a href="/network?focus={{ id.slug }}">All {{ "{:,}".format(summary.people_total) }} in the connections network →</a></p>{% endif %}
+      </div>
+    </details>
+    {% elif id.n_people %}
+    <details class="fold"><summary><span class="lab">People named here</span> <span>{{ "{:,}".format(id.n_people) }}</span></summary>
+      <div class="body">
+        <p class="why">This place names {{ "{:,}".format(id.n_people) }} people across its entries - too many to rank live. Follow them through the connections network.</p>
+        <p class="note"><a href="/network?focus={{ id.slug }}">Follow them through the connections network →</a></p>
+      </div>
+    </details>
+    {% endif %}
+    {% if fold_members %}
+    <details class="fold" open><summary><span class="lab">Readings folded in here</span> <span>{{ fold_members|length }}</span></summary>
+      <div class="body">
+        <p>Counted above with this place&rsquo;s own entries. Each keeps its page and its reading:
+        {% for m in fold_members %}<a href="/place/{{ m.slug }}">{{ m.name }}</a> <span class="n">{{ "{:,}".format(m.n) }}</span>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+        <p class="why">Each is this place&rsquo;s name read differently: at its exact coordinate, or the same letters once spaces and punctuation are set aside, and not contradicted by the editors&rsquo; printed General Index. Nothing was merged or deleted.</p>
+      </div>
+    </details>
+    {% endif %}
+    {% if variants %}
+    <details class="fold"><summary><span class="lab">Spellings in the source</span> <span>{{ variants|length }}</span></summary>
+      <div class="body">
+        {% for v in variants[:8] %}{{ v['variant_name'] }} <span class="n">{{ v['frequency'] }}</span>{% if not loop.last %}, {% endif %}{% endfor %}
+        {% if variants|length > 8 %}<p class="note">and {{ variants|length - 8 }} rarer, most of them one misread letter.</p>{% endif %}
+        {% if settled %}<p class="note">Also written {% for s in settled %}<a href="{{ s.url }}">{{ s.name }}</a> <span class="n">{{ "{:,}".format(s.n) }}</span>{% if not loop.last %}, {% endif %}{% endfor %} - to be folded in at the next rebuild.</p>{% endif %}
+      </div>
+    </details>
+    {% endif %}
+    {% if religious_houses %}
+    <details class="fold"><summary><span class="lab">Religious houses</span> <span>{{ religious_houses|length }}</span></summary>
+      <div class="body">
+        {{ macros.house_list(religious_houses, house_confidence_help) }}
+        <p class="why">Read from the rolls' own text; a proposal, not a confirmed register. Where a Victoria County History volume covers the house, it is linked.</p>
+      </div>
+    </details>
+    {% endif %}
+    {% if moves and moves.total %}
+    <details class="fold"><summary><span class="lab">The court's comings and goings</span> <span>{{ moves.total }}</span></summary>
+      <div class="body">
+        {% if moves['in'] %}<p><b>Arrived from</b> {% for m in moves['in'] %}<a href="/place/{{ m.slug }}">{{ m.name }}</a> <span class="n">{{ m.n }}×, {{ m.km }} km</span>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        {% if moves['out'] %}<p><b>Departed to</b> {% for m in moves['out'] %}<a href="/place/{{ m.slug }}">{{ m.name }}</a> <span class="n">{{ m.n }}×, {{ m.km }} km</span>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        <p class="why">A "move" links two consecutive dated entries whose places differ within 60 days - a coarse proxy for the great seal's journeys, not an itinerary. Distances are straight-line.</p>
+        <p class="note"><a href="/itinerary?focus={{ id.slug }}#network">See it on the map →</a></p>
+      </div>
+    </details>
+    {% endif %}
+    {% if n_mentions %}
+    <details class="fold"><summary><span class="lab">Named in the text elsewhere</span> <span>{{ "{:,}".format(n_mentions) }}</span></summary>
+      <div class="body">
+        <p class="why">Entries whose text touches {{ id.name }} beyond those issued here - lands, churches and commissions about the place.</p>
+        {% for m in mentions %}<span class="n">{{ (m['entry_date'] | long_date) or 'Undated' }}</span> <a href="/entry/{{ m['slug'] }}">{{ m['preview'] }}…</a><br>{% endfor %}
+        <p class="note"><a href="/search?mentions={{ id.slug }}">All {{ "{:,}".format(n_mentions) }} naming this place →</a></p>
+      </div>
+    </details>
+    {% endif %}
+    {% if summary and summary.rolls %}
+    <details class="fold"><summary><span class="lab">By roll</span> <span>{{ summary.rolls|length }}</span></summary>
+      <div class="body">
+        {% for r in summary.rolls %}{{ r.roll }} <span class="n">{{ r.n }}</span>{% if not loop.last %}, {% endif %}{% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </div>
+
+  {% set _ent = 'entry' if entries.total == 1 else 'entries' %}
+  {% set _cap %}{% if windowed %}{{ _ent }} issued here in these years{% else %}{{ _ent }} issued here{% endif %}{% endset %}
+  {{ macros.ms_entry_list(entries, here, base_q, q.sort, _cap, link_qs='place=' ~ id.slug, show_apps=false) }}
+
+  <div class="page-foot">
+    {% if cite %}{{ macros.citation_block(cite) }}{% endif %}
+    {{ macros.report_problem('place', id.slug) }}
+  </div>
+
+ </div>
+</article>
+{% endblock %}
+
+{% block scripts %}
+{% if map_data_json %}
+{# MapLibre is 206 KB gzipped and is NOT loaded here. maps_lazy.js reads the
+   hashed URLs off the map container and fetches the library only once the map
+   is about to come into view (R-81, R-118). #}
+<script src="{{ asset('/static/js/maps_lazy.js') }}" defer></script>
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+<script src="{{ asset('/static/js/entry_map.js') }}" defer></script>
+{% endif %}
+{% endblock %}

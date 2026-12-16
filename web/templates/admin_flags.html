@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head">
+  <div class="kicker">Admin</div>
+  <h1>Flagged data issues</h1>
+</header>
+{% if localhost_mode %}
+<p class="fixture-banner">ADMIN_TOKEN is not set, so this admin page only
+answers requests from 127.0.0.1. Set ADMIN_TOKEN in the environment to use it
+remotely.</p>
+{% endif %}
+<nav class="admin-tabs" aria-label="Flag status filter">
+  {% for s in ['open', 'resolved', 'dismissed', 'all'] %}
+  <a href="/admin/flags?status={{ s }}{% if token %}&amp;token={{ token }}{% endif %}"
+     {% if status == s %}aria-current="page" class="tab-active"{% endif %}>{{ s }}</a>
+  {% endfor %}
+</nav>
+{% if not flags %}<p>No {{ status }} flags.</p>{% endif %}
+<table class="data-table">
+  <caption class="visually-hidden">Flags with status {{ status }}</caption>
+  <thead><tr><th scope="col">When</th><th scope="col">Target</th><th scope="col">Issue</th><th scope="col">Note</th><th scope="col">Contact</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+    {% for f in flags %}
+    <tr>
+      <td>{{ f['created_at'] }}</td>
+      <td><span class="muted">{{ f['kind'] }}</span> <a href="{{ f['url'] }}">{{ f['target_slug'] }}</a></td>
+      <td>{{ issue_labels.get(f['issue_type'], f['issue_type']) }}</td>
+      <td class="note-cell">{{ f['note'] or '' }}</td>
+      <td>{{ f['contact'] or '' }}</td>
+      <td>{{ f['status'] }}</td>
+      <td class="action-cell">
+        {% for action, label in [('resolve', 'Resolve'), ('dismiss', 'Dismiss'), ('reopen', 'Reopen')] %}
+        <form method="post" action="/admin/flags/{{ f['id'] }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          {% if token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
+          <input type="hidden" name="action" value="{{ action }}">
+          <button type="submit">{{ label }}</button>
+        </form>
+        {% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

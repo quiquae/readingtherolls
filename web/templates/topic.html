@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('/static/vendor/maplibre-gl.css') }}">
+<script src="{{ asset('/static/vendor/chart.umd.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<article class="ms topic2">
+ <div>
+<div class="topic-hero">
+  <header class="page-head">
+  <div class="kicker">Search</div>
+  <h1>{% if p.q %}“{{ p.q }}”{% elif filter_bits %}Entries {{ filter_bits[0] | plain_dashes }}{% else %}The whole corpus{% endif %}</h1>
+  {{ macros.family_tabs('search', 'topic', q=request.url.query) }}
+  </header>
+  {% if explain %}<p class="lead">{% for bit in explain %}{{ bit }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if filter_bits %}<p class="note labels" role="status">Showing
+    {% for b in filter_bits %}<span class="label">{{ b | plain_dashes }}</span> {% endfor %}</p>{% endif %}
+  <p class="related-row">
+    {#- worded exactly as the same link is worded under the sample entries
+        below: one destination reads as one thing -#}
+    {% if total %}<a class="btn btn-small btn-secondary" href="{{ export_url }}"><span>Export CSV</span></a>{% endif %}
+  </p>
+</div>
+
+{% if not total %}
+<p class="no-results">No entries match this query, so there is nothing to summarize. Try a broader term or a fuzzy matching mode on the <a href="{{ search_link }}">search page</a>.</p>
+{% else %}
+
+<div class="counts-bar">
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(total) }}</span><span class="count-label">{{ 'Entry' if total == 1 else 'Entries' }}</span></div>
+  {#- Shown only where it differs from Entries, for the reason given in the
+      summary_panel macro: on this corpus it was the same number twice. -#}
+  {% if (item_counts.total_items or 0) != total %}<div class="count-cell"><span class="count-num">{{ "{:,}".format(item_counts.total_items or 0) }}</span><span class="count-label">{{ 'Act' if (item_counts.total_items or 0) == 1 else 'Acts' }}</span></div>{% endif %}
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(item_counts.distinct_people or 0) }}</span><span class="count-label">People named</span></div>
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(stats.geo_total or 0) }}</span><span class="count-label">Mapped places</span></div>
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(stats.period | length) }}</span><span class="count-label">{{ stats.gran | capitalize }}s covered</span></div>
+</div>
+
+{% if suggestions and (suggestions.spelling or suggestions.concept) %}
+<aside class="suggest-box" aria-label="Completeness check">
+  <h2>Is your query complete?</h2>
+  <p class="muted note">Medieval spelling and vocabulary vary. Consider adding these, each links to a fresh search.</p>
+  {% if suggestions.spelling %}<div class="chip-row">{% for v in suggestions.spelling %}<a class="chip" href="/topic?q={{ v.word | urlencode }}">{{ v.word }} <span class="freq">{{ "{:,}".format(v.freq) }}</span></a>{% endfor %}</div>{% endif %}
+  {% if suggestions.concept %}<div class="chip-row"><span class="figure-label">Related:</span>{% for t in suggestions.concept.related %}<a class="chip" href="/topic?q={{ t | urlencode }}">{{ t }}</a>{% endfor %}</div>{% endif %}
+</aside>
+{% endif %}
+
+<section class="topic-section">
+  <div class="chart-head">
+    <h2>Frequency over time</h2>
+    <p class="chip-row gran-switch">{% for g in gran_options %}<a href="{{ gran_url(g) }}" class="{% if stats.gran == g %}on{% endif %}">{{ g }}</a>{% endfor %}</p>
+  </div>
+  <div class="chart-card wide">
+    <div class="chart-box tall"><canvas id="chart-period" role="img" aria-label="Entries per {{ stats.gran }}"></canvas></div>
+    {% if stats.gran == 'year' and stats.coverage and stats.coverage.patent and stats.coverage.close %}
+    <p class="muted note">Scanned coverage:
+      Patent Rolls {{ stats.coverage.patent.min }} to {{ stats.coverage.patent.max }},
+      Close Rolls {{ stats.coverage.close.min }} to {{ stats.coverage.close.max }}
+      (dashed markers). A fall-off after {{ stats.coverage.patent.max }} reflects
+      Patent rolls not yet ingested, not a decline in activity.</p>
+    {% endif %}
+  </div>
+</section>
+
+<div class="topic-grid">
+  <section>
+    <h2>Where</h2>
+    <div id="topic-map" class="map map-large" role="img" aria-label="Map of places for this query"></div>
+    {{ macros.showing_note(stats.geo | length, stats.geo_total, pick='busiest') }}
+    <p class="muted note">Top counties:
+      {% for c in stats.by_county[:8] %}<a href="{{ search_link }}{% if '?' in search_link %}&{% else %}?{% endif %}county={{ c.county | urlencode }}">{{ c.county }}</a> ({{ c.n }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+  </section>
+  <section>
+    <h2>What kind of act</h2>
+    <div class="chart-card"><div class="chart-box"><canvas id="chart-acts" role="img" aria-label="Acts by type"></canvas></div></div>
+    <h2>When in the year</h2>
+    <div class="chart-card"><div class="chart-box"><canvas id="chart-month" role="img" aria-label="Entries by month of the year"></canvas></div></div>
+  </section>
+</div>
+
+<section class="topic-section">
+  <h2>Sample entries</h2>
+  <div id="entries">
+    {% for item in sample %}{% set r = item.row %}
+    <article class="result">
+      <div class="yr">{{ (r['entry_date'] or '')[:4] or '-' }}</div>
+      <div class="result-body snippet"><a href="/entry/{{ r['slug'] }}{% if p.q %}?q={{ p.q | urlencode }}{% endif %}">{{ item.snippet | fold_pf(r['slug']) }}</a></div>
+      {#- R-89: the badge read "1199-01-08". /search prints the same fact
+          as "8 January 1199" and this page is the same list. -#}
+      <div class="badges"><span class="tagb">{% if r['entry_date'] %}<time datetime="{{ r['entry_date'] }}">{{ r['entry_date'] | long_date }}</time>{% else %}Undated{% endif %}</span>{% if r['location_name'] %}<span class="tagb">{{ r['location_name'] }}</span>{% endif %}</div>
+    </article>
+    {% endfor %}
+  </div>
+  {{ macros.showing_note(sample | length, total) }}
+  {#- the same words as the button in the hero, and the same place -#}
+</section>
+
+<script type="application/json" id="topic-data">{{ stats_json | safe }}</script>
+{% endif %}
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('/static/vendor/maplibre-gl.js') }}" defer></script>
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+<script src="{{ asset('/static/js/charts.js') }}" defer></script>
+<script src="{{ asset('/static/js/uk_map.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+
+{% macro decide_fields(scope) -%}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
+<input type="hidden" name="scope" value="{{ scope }}">
+<input type="hidden" name="by" value="{{ who }}">
+<input type="hidden" name="show" value="{{ show }}">
+<input type="hidden" name="q" value="{{ q }}">
+<input type="hidden" name="page" value="{{ page }}">
+{%- endmacro %}
+
+{% block content %}
+<p class="subnav"><a href="{{ curate_link() }}">The curation queue</a></p>
+<header class="page-head">
+  <div class="kicker">Admin</div>
+  <h1>{{ spec.title }}</h1>
+</header>
+<p class="lead">{{ spec.what }}</p>
+
+{% set done = request.query_params.get('done') %}
+{% if done is not none %}
+<p class="fixture-banner" role="status"><strong>{{ "{:,}".format(done | int) }}</strong>
+  {{ 'row' if done | int == 1 else 'rows' }} set to
+  <strong>{{ request.query_params.get('was') }}</strong>, decided by {{ who }}.
+  {% if request.query_params.get('kept') %}{{ request.query_params.get('kept') }}
+  already carried a decision and were left as they were.{% endif %}</p>
+{% endif %}
+{% if request.query_params.get('changed') %}
+<p class="data-warn" role="status">Nothing was written. This group held
+  {{ request.query_params.get('seen') }} undecided rows when the page was drawn
+  and holds {{ request.query_params.get('changed') }} now, so the action would
+  have covered rows you did not see. Reload and decide again.</p>
+{% endif %}
+
+{% if spec.banner %}
+<p class="fixture-banner">{{ spec.banner }}</p>
+{% endif %}
+
+<section class="curate-what">
+  <h2>What a decision here does</h2>
+  <p class="prose">{% if spec.inert %}<span class="badge badge-uncertain">no applier</span>
+    {% else %}<span class="badge badge-exact">acts</span>{% endif %}
+    {{ spec.acts }}</p>
+  {% if spec.applier %}<p class="muted">Read by: {{ spec.applier }}</p>
+  {% else %}<p class="muted">Nothing in the pipeline reads this file.</p>{% endif %}
+  <p class="muted">Accepting writes <code>{{ spec.accept_status }}</code>,
+    rejecting writes <code>{{ spec.reject_status }}</code>, and
+    <code>decided_by</code> becomes your name. A row that already carries a
+    decision is never overwritten by a group action. The file is
+    <code>{{ spec.filename }}</code>, keyed on
+    {% for c in spec.key %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+</section>
+
+<div class="counts-bar">
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(open_total) }}</span><span class="count-label">Waiting</span></div>
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(file_total) }}</span><span class="count-label">Rows in the file</span></div>
+  {% if spec.impact_label %}
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(open_impact) }}</span><span class="count-label">{{ spec.impact_label }} waiting on a decision</span></div>
+  {% endif %}
+  {% for st, n in counts.items() if st != 'proposed' %}
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(n) }}</span><span class="count-label">{{ st }}</span></div>
+  {% endfor %}
+</div>
+
+<h2>{{ spec.group_head }}</h2>
+<p class="prose">A group may be ruled in one action only where a single
+  proposition settles all of it. Where each row needs its own judgement the
+  buttons are not offered, and the group says why. Groups and rows below are
+  both ordered by what deciding them is worth{% if spec.impact_label %}, in
+  {{ spec.impact_label }}{% endif %}, biggest first.</p>
+
+<table class="data-table">
+  <caption class="visually-hidden">Groups in this file, with counts, what is at stake, and whether one action may cover them</caption>
+  <thead><tr>
+    <th scope="col">These rows are alike in that</th>
+    <th scope="col">Waiting</th>
+    {% if spec.impact_label %}<th scope="col">At stake</th>{% endif %}
+    <th scope="col">One action for the group</th>
+  </tr></thead>
+  <tbody>
+  {% for g in groups %}
+  <tr{% if here and here.gid == g.gid %} class="tab-active"{% endif %}>
+    <td>
+      <a href="{{ curate_link(spec.name, group=g.gid, show='open') }}">{{ g.label }}</a><br>
+      <span class="muted">{{ "{:,}".format(g.n) }} in all{% if g.decided %}, {{ "{:,}".format(g.decided) }} already decided{% endif %}</span>
+    </td>
+    <td class="count-cell">{{ "{:,}".format(g.open) }}</td>
+    {% if spec.impact_label %}<td class="count-cell">{% if g.impact %}{{ "{:,}".format(g.impact) }}{% else %}<span class="muted">none</span>{% endif %}</td>{% endif %}
+    <td class="note-cell">
+      {% if g.open == 0 %}<span class="muted">nothing waiting</span>
+      {% elif g.bulk.any %}
+        {% if g.bulk.accept %}
+        <form method="post" action="{{ curate_link(spec.name) }}" class="curate-decide">
+          {{ decide_fields('group') }}
+          <input type="hidden" name="group" value="{{ g.gid }}">
+          <input type="hidden" name="expect" value="{{ g.open }}">
+          <input type="hidden" name="decision" value="accept">
+          <button type="submit">Accept these {{ "{:,}".format(g.open) }}</button>
+          <span class="muted">You are agreeing that: {{ g.bulk.accept }}</span>
+        </form>
+        {% endif %}
+        {% if g.bulk.reject %}
+        <form method="post" action="{{ curate_link(spec.name) }}" class="curate-decide">
+          {{ decide_fields('group') }}
+          <input type="hidden" name="group" value="{{ g.gid }}">
+          <input type="hidden" name="expect" value="{{ g.open }}">
+          <input type="hidden" name="decision" value="reject">
+          <button type="submit" class="btn-secondary">Reject these {{ "{:,}".format(g.open) }}</button>
+          <span class="muted">You are agreeing that: {{ g.bulk.reject }}</span>
+        </form>
+        {% endif %}
+        {% if g.bulk.refusal %}<p class="muted">{{ g.bulk.refusal }}</p>{% endif %}
+      {% else %}
+        <span class="badge badge-uncertain">one at a time</span> {{ g.bulk.refusal }}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2 id="rows">{% if here %}{{ here.label | capitalize }}{% else %}Every row{% endif %}</h2>
+
+<form class="search-form" action="{{ curate_link(spec.name) }}" method="get" role="search">
+  {% if token %}<input type="hidden" name="token" value="{{ token }}">{% endif %}
+  {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+  <div class="search-bar">
+    <label class="visually-hidden" for="curate-q">Find a row</label>
+    <input type="search" id="curate-q" name="q" value="{{ q }}" placeholder="Find a row by any word in it" autocomplete="off">
+    <button type="submit"><span>Find</span></button>
+  </div>
+  <div class="search-controls">
+    <span class="control-chip">
+      <label for="curate-show">Showing</label>
+      <select id="curate-show" name="show">
+        <option value="open"{% if show == 'open' %} selected{% endif %}>waiting</option>
+        <option value="settled"{% if show == 'settled' %} selected{% endif %}>already decided</option>
+        <option value="all"{% if show == 'all' %} selected{% endif %}>all</option>
+      </select>
+    </span>
+    <span class="control-chip">
+      <label for="curate-by">Deciding as</label>
+      <input type="text" id="curate-by" name="by" value="{{ who }}" maxlength="60">
+    </span>
+    {% if group or q %}<a class="link-quiet" href="{{ curate_link(spec.name) }}">Show the whole file</a>{% endif %}
+  </div>
+</form>
+
+<p class="result-count">{{ "{:,}".format(total) }} {{ 'row' if total == 1 else 'rows' }}
+  {%- if show == 'open' %} waiting{% elif show == 'settled' %} already decided{% endif -%}
+  {%- if group %} in this group{% endif %}{% if q %}, matching "{{ q }}"{% endif %}.</p>
+{{ macros.showing_note(rows | length, total) }}
+{% if refs_shown and refs_missing %}
+<p class="data-warn">{{ refs_missing }} of the {{ refs_shown }} references on
+  this page name something the corpus served here does not hold, so they are
+  printed without a link. These files are built against a corpus build; a
+  reference that does not resolve is a fact about the build, not evidence
+  against the row.</p>
+{% endif %}
+
+{% if not rows %}<p>Nothing to show.</p>{% endif %}
+{% if rows %}
+<p class="muted curate-keys">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> move,
+  <kbd>a</kbd> {{ spec.accept_label | lower }}, <kbd>r</kbd> {{ spec.reject_label | lower }}.</p>
+{% endif %}
+<ol class="result-list" id="curate-rows">
+{% for r in rows %}
+  <li class="result curate-row" tabindex="-1" data-curate-row>
+    <h3 class="result-h">{{ r.subject }}</h3>
+    <p class="result-meta">
+      <span class="badge badge-{{ 'inferred' if r.open else 'exact' }}">{{ r.status }}</span>
+      <span class="muted">proposed by {{ r.row.get('decided_by') or 'unrecorded' }}</span>
+      {% if spec.impact_label %}<span class="badge badge-impact">{{ "{:,}".format(r.impact) }} {{ spec.impact_label }}</span>{% endif %}
+    </p>
+
+    {% if r.facts %}
+    <dl class="curate-facts">
+      {% for label, value in r.facts %}
+      <dt>{{ label }}</dt><dd>{{ value }}</dd>
+      {% endfor %}
+    </dl>
+    {% endif %}
+
+    {% for label, value in r.quotes %}
+    <blockquote class="curate-evidence"><p>{{ value }}</p>
+      <footer class="muted">{{ label }}</footer></blockquote>
+    {% endfor %}
+
+    {% if r.refs %}
+    <ul class="mini-list curate-refs">
+      {% for ref in r.refs %}
+      <li>{% if ref.href %}<a class="link-quiet" href="{{ ref.href }}"{% if ref.external %} rel="noopener noreferrer"{% endif %}>{{ ref.label }}</a>{% else %}<span class="muted">{{ ref.label }} (not in the corpus served here)</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <div class="curate-decide">
+      {% for decision, label, cls in [('accept', spec.accept_label, ''), ('reject', spec.reject_label, 'btn-secondary')] %}
+      <form method="post" action="{{ curate_link(spec.name) }}" data-curate-{{ decision }}>
+        {{ decide_fields('row') }}
+        {% for v in r.keyvals %}<input type="hidden" name="k" value="{{ v }}">{% endfor %}
+        <input type="hidden" name="decision" value="{{ decision }}">
+        <label class="visually-hidden" for="n-{{ loop.index }}-{{ decision }}">A note, if you have one</label>
+        <input type="text" id="n-{{ loop.index }}-{{ decision }}" name="note" maxlength="400" placeholder="A note, if you have one">
+        <button type="submit" {% if cls %} class="{{ cls }}"{% endif %}>{{ label }}
+          {%- if decision == 'accept' and spec.accept_status != 'confirmed' %}: {{ spec.accept_status }}{% endif %}
+          <kbd aria-hidden="true">{{ 'a' if decision == 'accept' else 'r' }}</kbd></button>
+      </form>
+      {% endfor %}
+    </div>
+  </li>
+{% endfor %}
+</ol>
+
+{% if pages > 1 %}{{ macros.page_nav(page, pages, page_url, label='Rows') }}{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ asset('/static/js/curate.js') }}" defer></script>{% endblock %}

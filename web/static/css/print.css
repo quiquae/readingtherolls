@@ -1,0 +1,108 @@
+/* Printing an entry, a person or a place should produce something a reader can
+   file: the text, its citation, and the address it came from. Everything that
+   only works on screen is removed rather than merely hidden, so nothing leaves
+   a blank rectangle on the page. Selectors here name the site's current
+   taxonomy (DESIGN-RULES v3.1); a class that no template carries is dead. */
+
+@page { margin: 18mm 16mm; }
+
+@media print {
+  /* Print is a different medium, so the palette is re-declared rather than
+     inherited: the screen's warm --ink (#191512) prints as a muddy grey, and
+     paper needs true black on true white. The ROLES are identical, so the
+     token names are identical and every rule below reads var(--ink) exactly
+     as its screen counterpart does. R-01: no literal hex outside this block. */
+  :root {
+    --paper:       #fff;
+    --ink:         #000;
+    --ink-muted:   #333;
+    --rule-strong: #666;
+    --rule:        #999;
+  }
+
+  /* Screen furniture: navigation, controls, the timebar, anything interactive.
+     `.wip-banner`, `.fam-editor` and `.person-head .mast-bar` were removed
+     from this list on 2026-09-17 because no template carries them any more,
+     which this file's own header says makes a selector dead.
+
+     `.subject-row`, `.list-sort`, `.fam-foot` and `.col-pick` joined it: a
+     filter, a sort control, two view toggles and a column of checkboxes, none
+     of which a sheet of paper can be asked to do. The CLUSTER RAIL stays: it
+     is a picture of the record's shape, which is exactly what a filed
+     printout wants, and its links are internal so they print clean. */
+  .site-header, .site-footer, .skip-link, .fixture-banner,
+  /* .result-cursor goes with .crumbs and .tabs: a printed record carries the
+     record, not the fact that the reader reached it seventh. */
+  .crumbs, .tabs, .result-cursor, .pagination, .page-foot, .flag-section, .search-form,
+  .mast-search, .filters, .facets, .toolbar, .btn, button, input, select,
+  textarea, .cmp-col, .cmp-pick, .prevnext, .chip-row form, .entry-filter,
+  .subject-row, .list-sort, .fam-foot, .fam-view, .cmp-bar,
+  .fam-table th.col-pick, .fam-table td.col-pick,
+  .lifesec-index, .map, .map-wrap, canvas {
+    display: none !important;
+  }
+
+  html, body {
+    background: var(--paper) !important;
+    color: var(--ink) !important;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+  .wrap, main, .prose { max-width: none; margin: 0; padding: 0; }
+
+  h1, h2, h3 { page-break-after: avoid; color: var(--ink); }
+  h1 { font-size: 17pt; margin: 0 0 .4rem; }
+  h2 { font-size: 13pt; margin: 1.2em 0 .3em; }
+  p, li, td { orphans: 3; widows: 3; }
+  .entry__body, .item, .crosslink-card, .tcard, table { page-break-inside: avoid; }
+
+  /* Provenance a printout must carry: where a link went, and what this is. */
+  a { color: var(--ink); text-decoration: none; }
+  .entry__body a[href^="/"]::after,
+  .prose a[href^="/"]::after { content: " (readingtherolls.com" attr(href) ")"; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; }
+  .entry__body a::after, .prose a::after,
+  a[href^="http"]::after { font-size: 8.5pt; color: var(--ink-muted); word-break: break-all; }
+
+  /* Badges, labels and chips carry meaning (uncertain, machine-read), so they
+     print as text rather than as colour a monochrome printer would swallow. */
+  .badge, .label, .chip {
+    border: 1px solid var(--rule-strong) !important; background: none !important;
+    color: var(--ink) !important; padding: 0 .25em; font-size: 9pt;
+  }
+  .muted, .note { color: var(--ink-muted) !important; }
+  /* The canvas is dropped above, so the box it was drawn in must not print as a
+     fixed 17rem of nothing. Where a plate had no data the sentence saying so is
+     not a canvas, and it still prints, which is the point of writing it. */
+  .chart-box, .chart-box.tall { height: auto !important; }
+  .chart-empty { border: .4pt solid var(--rule); padding: .4em .6em; }
+  .citation-block { border-top: 1pt solid var(--ink); padding-top: .5em; }
+  .cite-tab, .cite-act, .cite-how { display: none !important; }
+  .cite-panel, .citation-text, .cite-code { border: 0; background: none; padding: 0; }
+  img { max-width: 100% !important; page-break-inside: avoid; }
+  /* EVERY FOLD PRINTS OPEN, AND KEEPS ITS LABEL. The summary was hidden,
+     which was right while a fold's summary was a control word ("called",
+     "written") sitting under an h2 that named the section. From 2026-09-17
+     the summary IS the section heading -- "Offices held 11", "In the
+     biographical registers 2", "2 readings" -- and hiding it printed a run of
+     unlabelled lists. So it prints, as a heading, with its caret gone. */
+  /* AND THEY ACTUALLY OPEN. `details { display: block }` has not been enough
+     since Chrome moved a closed disclosure's body behind
+     `::details-content { content-visibility: hidden }`: the rule below it
+     said folds print open, and they printed as a list of headings with
+     nothing under them. Caught by rendering the page to PDF rather than by
+     reading the stylesheet. */
+  details { display: block; }
+  details::details-content {
+    content-visibility: visible !important;
+    display: block !important;
+    block-size: auto !important;
+  }
+  details > summary { display: block; font-weight: 600; font-size: 11pt;
+    margin: 1em 0 .2em; }
+  details > summary::before, details > summary::after { content: none !important; }
+  /* The chip that carries the doubt about a record is not a heading: its words
+     are a sentence, and its reason follows it. */
+  .flag-chip > summary { font-weight: 400; margin: 0; }
+}

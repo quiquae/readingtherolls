@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- A PERSON'S FAMILY, two generations up and two down, as the calendars
+    state it (web.family). The cards are /connections' cards: the tie in the
+    rolls' own word, how sure the reading is, and the entries naming both.
+    A name opens that person's family, so the tree can be walked. -#}
+{% block content %}
+<article class="ms circle2">
+ <div>
+
+  <header class="page-head">
+    {{ macros.crumbs([('People', '/people'), (shown_name | whole_name, '/person/' ~ per['slug']), ('Family', '')]) }}
+    <div class="kicker">The enrolled record · family</div>
+    <h1>{{ shown_name | whole_name }}</h1>
+    <p class="deck">{% if fam.cards %}{{ fam.cards }} {{ 'relative' if fam.cards == 1 else 'relatives' }} the calendars name, each tie with the entries that state it.{% else %}The calendars state no parent, child or marriage for this person.{% endif %}</p>
+    {{ macros.person_subnav(per['slug'], 'family') }}
+  </header>
+
+  {% macro card(n) -%}
+  <li class="tcard{% for t in n.ties[:1] %}{% if t.certainty == 'uncertain' %} is-uncertain{% endif %}{% endfor %}">
+    {%- for t in n.ties %}
+    <span class="tcard-word">{{ t.rel }} {{ t.to | whole_name }}{% if t.certainty != 'exact' %} <span class="badge badge-{{ t.certainty }}">{{ t.certainty }}</span>{% endif %}</span>
+    {%- endfor %}
+    <a class="tcard-name" href="/person/{{ n.slug }}/family" title="{{ n.name | whole_name }}'s family">{{ n.name | whole_name }}</a>
+    {%- for t in n.ties %}
+    <a class="tcard-src" href="/person/{{ n.slug }}/entries?with={{ t.to_slug }}" title="the rolls: {{ t.word }}">{{ t.n }} entr{{ 'y' if t.n == 1 else 'ies' }} naming both</a>
+    {%- endfor %}
+    {%- if n.years %}<span class="tcard-src">named {{ n.years }}</span>{% endif %}
+    {%- if n.pooled %}<span class="tcard-src">{{ n.pooled }}</span>{% endif %}
+    {%- for s in n.spouses if s.id not in fam.placed or s.id > n.id %}
+    <span class="tcard-word">married <a href="/person/{{ s.slug }}/family">{{ s.name | whole_name }}</a>{% if s.certainty != 'exact' %} <span class="badge badge-{{ s.certainty }}">{{ s.certainty }}</span>{% endif %}</span>
+    <a class="tcard-src" href="/person/{{ n.slug }}/entries?with={{ s.slug }}" title="the rolls: {{ s.word }}">{{ s.n }} entr{{ 'y' if s.n == 1 else 'ies' }} naming both</a>
+    {%- endfor %}
+  </li>
+  {%- endmacro %}
+
+  {% if fam.cards %}
+  <div class="tree" aria-label="{{ shown_name | whole_name }}'s family as the calendars state it">
+    {%- for g, label, row in fam.rows %}
+    {%- if g == 0 %}
+    {%- set me = row[0] %}
+    {%- if me.spouses %}
+    <section class="tree-row">
+      <h2 class="tree-h">Married</h2>
+      <ul class="tree-cards">
+      {%- for s in me.spouses %}
+      <li class="tcard{% if s.certainty == 'uncertain' %} is-uncertain{% endif %}">
+        <span class="tcard-word">married {{ me.name | whole_name }}{% if s.certainty != 'exact' %} <span class="badge badge-{{ s.certainty }}">{{ s.certainty }}</span>{% endif %}</span>
+        <a class="tcard-name" href="/person/{{ s.slug }}/family" title="{{ s.name | whole_name }}'s family">{{ s.name | whole_name }}</a>
+        <a class="tcard-src" href="/person/{{ me.slug }}/entries?with={{ s.slug }}" title="the rolls: {{ s.word }}">{{ s.n }} entr{{ 'y' if s.n == 1 else 'ies' }} naming both</a>
+        {%- if s.years %}<span class="tcard-src">named {{ s.years }}</span>{% endif %}
+      </li>
+      {%- endfor %}
+      </ul>
+    </section>
+    {%- endif %}
+    {%- else %}
+    <section class="tree-row">
+      <h2 class="tree-h">{{ label }}</h2>
+      <ul class="tree-cards">{% for n in row %}{{ card(n) }}{% endfor %}</ul>
+    </section>
+    {%- endif %}
+    {%- endfor %}
+  </div>
+  {%- if fam.more %}
+  <p class="note">{{ fam.more }} more {{ 'relative is' if fam.more == 1 else 'relatives are' }} on <a href="/person/{{ per['slug'] }}/connections">their connections</a>.</p>
+  {%- endif %}
+  <p class="note">Read by machine from the calendars and not checked by an editor. A grandparent here is a parent's stated parent; nothing is inferred.</p>
+  <p><a href="/person/{{ per['slug'] }}/family.ged" rel="nofollow" download>Download this family for genealogy software (GEDCOM)</a></p>
+  {% endif %}
+
+ </div>
+</article>
+{% endblock %}

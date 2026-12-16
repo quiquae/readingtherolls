@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="ms aalt">
+ <header class="page-head">
+  <div class="kicker">Private</div>
+  <h1>AALT reader</h1>
+ </header>
+ {% if message %}<p class="aalt-msg" role="alert">{{ message }}</p>{% endif %}
+ <form method="get" action="/aalt/go" class="aalt-form">
+  <label for="aalt-c">Citation</label>
+  <input id="aalt-c" name="c" placeholder="KB 27/477, m. 58d" autocomplete="off" autofocus required>
+  <button type="submit">Open</button>
+ </form>
+ <p class="aalt-hint">A roll and a membrane; d for the dorse; Rex for the Rex section.</p>
+ {% if pins %}
+ <h2>Pins</h2>
+ <ul class="aalt-pins">
+  {% for p in pins %}<li><a href="/aalt/r/{{ p.series }}/{{ p.piece }}?side={{ p.side }}&amp;frame={{ p.frame }}">{{ p.citation }}</a>{% if p.note %}: {{ p.note }}{% endif %}</li>{% endfor %}
+ </ul>
+ {% endif %}
+ <p class="aalt-foot"><a href="/aalt/export.csv">Download your confirmations and pins</a></p>
+ <form method="post" action="/aalt/logout"><button type="submit">Log out</button></form>
+</article>
+{% endblock %}

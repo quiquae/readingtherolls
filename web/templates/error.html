@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block mast_search %}{% endblock %}
+{% block content %}
+<article class="ms error2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">{{ status_code or 'Error' }}</div>
+    <h1>{{ title }}</h1>
+    {% if message %}<p class="deck">{{ message }}</p>{% endif %}
+  </header>
+  {% if status_code == 404 %}
+  <form class="search-form" action="/search" method="get" role="search">
+    <div class="search-bar">
+      <label class="visually-hidden" for="err-q">Search the rolls</label>
+      <input type="search" id="err-q" name="q" placeholder="A name, place or word" autocomplete="off">
+      <button type="submit">Search</button>
+    </div>
+  </form>
+  <p>Or <a href="/browse">browse the corpus</a>.</p>
+  {% else %}
+  <p><a href="/">Return to the home page</a>.</p>
+  {% endif %}
+ </div>
+</article>
+{% endblock %}

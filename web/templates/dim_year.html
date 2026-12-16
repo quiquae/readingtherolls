@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE YEAR.
+
+    Head terms like "patent rolls 1327" arrive here, so the page opens by
+    answering the question they imply: how much of this year survives in this
+    corpus, under which king, and what the clerks were mostly enrolling. Then
+    the entries themselves, paged rather than cut. -#}
+{% block content %}
+<article class="ms year2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Browse', '/browse'), ('Years', '/years'), (y, '')]) }}
+    <div class="kicker">A year of the rolls{% if reign %} · {{ reign['name'] }}{% endif %}</div>
+    <h1>{{ y }}</h1>
+  </header>
+
+<p class="lede">This corpus holds <strong>{{ "{:,}".format(n) }}</strong>
+  entr{{ 'y' if n == 1 else 'ies' }} dated {{ y }}{% if reign %}, in the reign
+  of <a href="/king/{{ reign['short_code'] }}">{{ reign['name'] }}</a>{% endif %}.</p>
+
+{#- SAID PLAINLY, because a count invites the wrong inference. A thin year
+    here is a year whose volumes have not been read, or whose rolls did not
+    survive; it is not a quiet year at the chancery. -#}
+<p class="muted">How much a year holds is a fact about what survived and
+  which volumes have been read, not about how busy the chancery was.
+  <a href="/coverage">What is here, and what is not →</a></p>
+
+{% if acts %}
+<h2>What was being enrolled</h2>
+<ul class="start-list">
+  {%- for a in acts %}
+  <li><a href="/glossary/{{ a.primary_type }}">{{ type_labels.get(a.primary_type, a.primary_type) }}</a>
+    <span class="muted">{{ "{:,}".format(a.n) }}</span></li>
+  {%- endfor %}
+</ul>
+{% endif %}
+
+{% if places %}
+<h2>Where the seal was</h2>
+<ul class="start-list">
+  {%- for p in places %}
+  <li><a href="/place/{{ p.slug }}">{{ p.canonical_name }}</a>
+    <span class="muted">{{ "{:,}".format(p.n) }}</span></li>
+  {%- endfor %}
+</ul>
+{% endif %}
+
+{% if rows %}
+<h2>Entries</h2>
+<p class="muted">
+  {%- if pages > 1 %}
+  {{ "{:,}".format((page - 1) * size + 1) }} to
+  {{ "{:,}".format([page * size, n] | min) }} of {{ "{:,}".format(n) }}, by date.
+  {%- else %}All {{ "{:,}".format(n) }}, by date.{% endif %}
+  Entries dated only to the year sort first.</p>
+<ol class="mini-list" start="{{ (page - 1) * size + 1 }}">
+  {% for e in rows %}
+  {#- The refusal of impossible days lives in `entry_line` now, so every list
+      gets it and not this page alone. `fallback=y` is why this page shows the
+      year rather than "Undated": /year/1305 knows what year it is, and it
+      offered "Aug. 38", "Sept. 31", "May 33" and "Nov. 38" as dated links
+      before the refusal existed. -#}
+  <li>{{ macros.entry_line(e, date=(e['entry_date'] or e['raw_date_text']), fallback=y, tail=(e['head'] or '')[:150] ~ ('…' if (e['head'] or '')|length > 150 else '')) }}</li>
+  {% endfor %}
+</ol>
+{% if pages > 1 %}
+{{ macros.page_nav(page, pages, page_url, label='Pages of ' ~ y) }}
+{% endif %}
+{% endif %}
+
+<p class="related-row">
+  {% if prev_y %}<a href="/year/{{ prev_y }}" rel="prev">← {{ prev_y }}</a>, {% endif %}
+  <a href="/years">All years</a>
+  {% if next_y %}, <a href="/year/{{ next_y }}" rel="next">{{ next_y }} →</a>{% endif %}</p>
+ </div>
+</article>
+{% endblock %}

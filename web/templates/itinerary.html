@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block head %}
+<link rel="stylesheet" href="{{ asset('/static/vendor/maplibre-gl.css') }}">
+<script src="{{ asset('/static/vendor/maplibre-gl.js') }}" defer></script>
+<script src="{{ asset('/static/vendor/chart.umd.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<article class="ms itin2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">The seal's travels · statistics</div>
+    <h1>The Itinerant Crown</h1>
+    <p class="deck">Where the great seal was, month by month, read off the dated and located entries.</p>
+    {{ macros.family_tabs('places', 'itinerary') }}
+  </header>
+
+<noscript><p class="note">The maps, charts and stop-by-stop lists on this page
+are drawn with JavaScript. Where the court went is in the entries themselves:
+seats by how often the seal was there at <a href="/places">Places</a>, the same
+by county at <a href="/counties">Counties</a>, and reign by reign at
+<a href="/kings">Kings</a>.</p></noscript>
+<p class="note">The
+source texts were digitized {% if meta.has_ref %}by the reference edition{% else %}from public-domain scans of the printed calendars{% endif %}; this project builds an
+independent analysis layer on top of them.</p>
+
+<div class="data-caveat" role="note">
+  <strong>These figures are estimates, not a census.</strong> They are built
+  by automatically reading calendar entries, so they carry three kinds of
+  gap: <em>coverage</em> (not every roll has been ingested; see each chart's
+  note), <em>dating</em> (only entries with a firm date are counted), and
+  <em>geocoding</em> (only places that could be located on a map are plotted).
+  <span id="coverage-line"></span> Treat trends as indicative; verify any
+  single figure against the source rolls before citing it.
+</div>
+
+<div id="itin-data" data-api="/api/itinerary.json"></div>
+
+<section class="topic-section" id="journey">
+  <h2>Following the seal, one stop at a time</h2>
+  <p class="muted note">A clerk wrote the
+  issuing place in the margin of every writ, so the rolls record where the
+  great seal was on a given day, thousands of days over. Read in date order
+  that is an itinerary. Pick a year and step through it: each stop gives the
+  days it is attested, how many writs were sealed there, and how far and how
+  long it was from the stop before.</p>
+
+  <div class="itin-controls" role="group" aria-label="Journey">
+    <label class="muted note">Year
+      <select id="journey-year"></select>
+    </label>
+    {#- HOW MUCH TIME TO WALK AT ONCE. "can we do some option like as to the
+        size of time or something (so i can go through all if I want vs just
+        zoom in on a year)". One year is the reading pace; the wider spans
+        follow the seal across a reign without stepping year by year. -#}
+    <label class="muted note">Span
+      <select id="journey-span">
+        <option value="1">1 year</option>
+        <option value="5">5 years</option>
+        <option value="25">25 years</option>
+        <option value="400">everything</option>
+      </select>
+    </label>
+    <button id="journey-prev" class="btn" type="button">Previous stop</button>
+    <button id="journey-next" class="btn" type="button">Next stop</button>
+    <button id="itin-play" class="btn" type="button" aria-pressed="false">Play</button>
+    <label class="muted note">Pace
+      <select id="itin-speed">
+        <option value="1">1 stop a second</option>
+        <option value="2">2 a second</option>
+        <option value="4">4 a second</option>
+        <option value="0.5">1 every 2 seconds</option>
+      </select>
+    </label>
+    <label class="muted note"><input type="checkbox" id="itin-heatmap"> heatmap</label>
+  </div>
+  <label class="visually-hidden" for="journey-scrub">Stop within the year</label>
+  <input class="full" id="journey-scrub" type="range" min="0" max="0" value="0"
+        >
+
+  <p id="journey-now" class="journey-now" aria-live="polite">Loading the year…</p>
+
+  <div class="journey-grid">
+    <div class="map-wrap">
+      <div id="itinerary-map" class="map-box chart-box tall"></div>
+      <span class="map-watermark">{{ site_name }}, Creagh</span>
+    </div>
+    <div class="journey-strip" id="journey-strip">
+      <button type="button" class="journey-hide" id="journey-hide"
+              aria-expanded="true" aria-controls="journey-stops">Hide list</button>
+      <p class="figure-label" id="journey-summary"></p>
+      <ol class="journey-stops" id="journey-stops"></ol>
+    </div>
+  </div>
+
+  <p class="muted note">A stop is where an instrument was
+  <em>dated</em>, which is where the great seal was: usually but not always where
+  the king was. The current stop is drawn solid and named; the rest of
+  the year is faint, so one leg reads at a time. Distances are
+  <strong>straight-line</strong>, which is a floor on the road and is not a
+  travel time. A dashed line means one of its two ends is a pin we are not
+  sure of.</p>
+
+  <details class="fold data-note"><summary>What's in this map, and what it will not claim</summary>
+    <p>The dot marks the <em>dating place</em>, where the great seal was when
+    an instrument was sealed. Usually the king's household, but the chancery
+    could sit apart from the king, and did so more often late in the period.
+    Only dated, geocodable entries are shown.</p>
+    <p>A <strong>stop</strong> is a run of consecutive dated days at one seat.
+    A run is broken by a silence longer than a month, because two visits either
+    side of a gap in the record are two visits and not one long stay. A
+    <strong>leg</strong> is drawn only when the two datelines are within sixty
+    days of each other; a longer silence is shown as a break, because a line
+    across it would be a journey nobody recorded.</p>
+    <p>A leg marked <strong>too fast to ride</strong> covers 300 km or
+    more in a day. They are shown, not hidden: some are our own wrong pins
+    or misread dates, and some are the seal travelling without the king.</p>
+  </details>
+</section>
+
+<section class="topic-section">
+  <h2>Where the court travelled, by place</h2>
+  <p class="muted note">Pick a seat to see where the
+  great seal came from and went next: its network of moves, ranked.</p>
+  <div class="itin-controls">
+    <label class="muted note">From / to
+      <select id="moves-place"></select>
+    </label>
+  </div>
+  <div class="moves-grid">
+    <div><h3 class="facet-h">Arrived from</h3><ul class="mini-list" id="moves-in"></ul></div>
+    <div><h3 class="facet-h">Departed to</h3><ul class="mini-list" id="moves-out"></ul></div>
+  </div>
+  <details class="fold data-note"><summary>What counts as a "move"?</summary>
+    A move links two <em>consecutive dated entries</em> whose places differ
+    and fall within 60 days of each other (the window is enforced in code, so
+    long jumps across gaps between rolls are excluded). This is a far richer
+    signal than the monthly map below, catching secondary seats like Norwich.
+    Distances are straight-line, so real road journeys were longer; same-day
+    entries at different places add some noise.
+  </details>
+</section>
+
+<section class="topic-section">
+  <h2>Plan a journey: from one seat to another</h2>
+  <p class="muted note">First we show journeys the seal
+  <strong>actually made</strong> between the two places, in date order (the
+  <strong>dark line</strong>), runs where one was a later stop than the other on
+  a continuous itinerary. If it never travelled between them in sequence we say
+  so, and only then show a <em>hypothetical</em> route stitched from the busiest
+  separate corridors (soft gold), clearly not one trip. Type to search the place
+  boxes.</p>
+  <div class="itin-controls">
+    <label class="muted note">From <input class="w-place" id="route-from" list="route-places" placeholder="type a place…" autocomplete="off"></label>
+    <label class="muted note">To <input class="w-place" id="route-to" list="route-places" placeholder="type a place…" autocomplete="off"></label>
+    <datalist id="route-places"></datalist>
+    <label class="muted note">Weight by
+      <select id="route-mode">
+        <option value="characteristic">adjusted</option>
+        <option value="travelled">raw</option>
+      </select></label>
+    <button id="route-go" class="btn">Find route</button>
+    <span class="help-q" tabindex="0">?<span class="tip"><strong>Adjusted</strong> (default) divides each corridor by how busy its two ends already are, so Westminster stops appearing just for being popular, you see links strong <em>relative to</em> the places' general traffic. <strong>Raw</strong> follows the busiest corridors literally: where the seal went, so paths often run through Westminster because almost everything did.</span></span>
+  </div>
+  <div class="itin-controls">
+    <label class="muted note"><input type="checkbox" id="route-roads"> Gough Map roads</label>
+    <label class="muted note"><input type="checkbox" id="route-rivers"> navigable rivers</label>
+    <label class="muted note"><input type="checkbox" id="route-bridges"> bridges (to 1250)</label>
+    <label class="muted note"><input type="checkbox" id="route-monastic"> monastic houses</label>
+    <label class="muted note"><input type="checkbox" id="route-terrain"> terrain (relief)</label>
+  </div>
+  <p id="route-stops" class="itin-label"></p>
+  <div class="map-wrap">
+    <div id="route-map" class="map-box chart-box tall"></div>
+    <span class="map-watermark">{{ site_name }}, Creagh</span>
+  </div>
+  <ul class="mini-list" id="route-legs"></ul>
+  <div id="route-alts-wrap" hidden>
+    <p class="figure-label">Other possible corridors</p>
+    <ul class="mini-list" id="route-alts-list"></ul>
+  </div>
+</section>
+
+<section class="topic-section" id="network">
+  <h2>The whole network of seats</h2>
+  <p class="muted note">Every place the seal moved
+  between, drawn at its real location. Click a place to light up its
+  connections; overlay the real medieval geography below for context. For the
+  same links as an abstract, explorable graph (sized, popularity-adjustable),
+  see the <a href="/network">location network</a>.</p>
+  <div class="itin-controls">
+    <label class="muted note">From year
+      <input class="w-year" type="number" id="net-from" min="1216" max="1377" placeholder="1216"></label>
+    <label class="muted note">to
+      <input class="w-year" type="number" id="net-to" min="1216" max="1377" placeholder="1377"></label>
+    <label class="muted note">min journeys per link
+      <input type="range" id="net-min" min="1" max="10" value="2">
+      <span id="net-min-val">2</span></label>
+    <button id="net-apply" class="btn">Apply</button>
+    <button id="net-reset" class="btn">Reset</button>
+    <span id="net-window" class="muted note"></span>
+  </div>
+  <div class="itin-controls">
+    <label class="muted note"><input type="checkbox" id="layer-roads"> Gough Map roads</label>
+    <label class="muted note"><input type="checkbox" id="layer-rivers"> navigable rivers</label>
+    <label class="muted note"><input type="checkbox" id="layer-bridges"> bridges (to 1250)</label>
+    <label class="muted note"><input type="checkbox" id="layer-monastic"> monastic houses</label>
+    <label class="muted note"><input type="checkbox" id="net-terrain"> terrain (relief)</label>
+    <label class="muted note"><input type="checkbox" id="net-heatmap"> heatmap (density of seats)</label>
+    <span id="net-focus" class="muted note"></span>
+  </div>
+  <p class="note">Where two names would print over each other, the busier
+  place is named and the other waits until you zoom in. The base map is
+  Esri's label-free Light Gray Canvas (no modern roads or place names behind the data).
+  Terrain relief is <a href="https://www.esri.com/" rel="external">Esri</a> World
+  Shaded Relief, so hills and river valleys read without clutter. © OpenStreetMap
+  contributors.</p>
+  <div class="map-wrap">
+    <div id="network-map" class="map-box chart-box tall"></div>
+    <span class="map-watermark">{{ site_name }}, Creagh</span>
+  </div>
+  <details class="fold data-note"><summary>Reading this network &amp; sources</summary>
+    <p>Circle size is how often a place was a stage on the seal's travels;
+    line weight is how many journeys ran along that corridor, both computed
+    from the dated, geocoded entries (see the place explorer's note).</p>
+    <p>The overlay layers are <strong>real published datasets, not derived
+    from the rolls</strong>, shown for geographic context. Each is external
+    research data, reprojected to the map but otherwise unmodified:</p>
+    <ul class="note">
+      <li><strong>Gough Map roads</strong> (c.1355 to 1360, up to a century later
+      than the corpus, so it shows the road network <em>near</em> the period),
+      Oksanen, E. &amp; Brookes, S. (2024) <em>The Routes and Roads of the
+      Gough Map: GIS Database</em>. Archaeology Data Service.
+      <a href="https://doi.org/10.5284/1124312" rel="external">doi:10.5284/1124312</a>.</li>
+      <li><strong>Navigable rivers</strong> (river courses with direct and
+      indirect evidence of medieval traffic), Oksanen, E. (2019) <em>Inland
+      Navigation in England and Wales before 1348: GIS Database</em>.
+      Archaeology Data Service.
+      <a href="https://doi.org/10.5284/1057497" rel="external">doi:10.5284/1057497</a>.</li>
+      <li><strong>Bridges to c.1250</strong>, Brookes, S., Rye, E. &amp;
+      Oksanen, E. (2019) <em>Bridges of Medieval England to c.1250</em>.
+      Archaeology Data Service.
+      <a href="https://doi.org/10.5284/1053676" rel="external">doi:10.5284/1053676</a>.
+      © UCL Institute of Archaeology, CC&nbsp;BY&nbsp;4.0.</li>
+      <li><strong>Monastic houses</strong> (dissolution-era, so values
+      postdate the corpus; shown because abbeys were common lodging and dating
+      places), after the <em>MonasteryQuest</em> map,
+      <a href="https://stainedglassattitudes.com/2020/11/30/monasteryquest-pt-3-the-map/" rel="external">stainedglassattitudes.com</a>.</li>
+    </ul>
+  </details>
+  <details class="fold data-note"><summary>See the reign corridors instead</summary>
+    <div class="itin-controls">
+      <label class="muted note">Reign
+        <select id="corridor-reign"></select>
+      </label>
+    </div>
+    <div class="map-wrap">
+      <div id="corridor-map" class="map-box chart-box tall"></div>
+      <span class="map-watermark">{{ site_name }}, Creagh</span>
+    </div>
+    <ul class="mini-list" id="corridor-list"></ul>
+  </details>
+</section>
+
+<section class="topic-section">
+  <h2>The centralization curve</h2>
+  <p class="muted note">Share of dated instruments issued
+  at Westminster, plotted for <strong>all rolls</strong> together and for the
+  <strong>Patent</strong> and <strong>Close</strong> rolls separately. The
+  shaded bands mark major wars and crises for orientation; their spans are
+  standard textbook date ranges (some grouped or rounded), not computed from
+  the corpus.<span id="war-key"></span></p>
+  <div class="chart-box"><canvas id="chart-westminster"></canvas></div>
+  <details class="fold data-note"><summary>Is the jump real, or just the Patent rolls ending?</summary>
+    Good instinct, partly the latter. Close-roll business sat at Westminster
+    far more often than Patent-roll business, and the Patent Rolls here load
+    only through the early 1340s. So when Patent drops out of the mix, the
+    combined “all rolls” line rises toward the Close-roll share even if neither
+    roll’s own Westminster share changed. The dashed (Patent) and solid (Close)
+    lines let you separate the two: a rise that shows up <em>within</em> the
+    Close line is real centralization; a rise only in “all rolls” around the
+    1340s is mostly this coverage/mix shift.<br><br>
+    Numerator: entries dated at Westminster. Denominator: all dated, geocodable
+    entries that year (≥20 required, so early years are sparse). “Westminster”
+    is the palace/abbey complex; nearby London seats (the Tower, St Paul’s) are
+    counted separately, so the true capital share is if anything understated.
+  </details>
+</section>
+
+<section class="topic-section">
+  <h2>Approximate straight-line km between monthly seats</h2>
+  <div class="chart-box"><canvas id="chart-travel"></canvas></div>
+  <details class="fold data-note"><summary>What's in this number?</summary>
+    Straight-line distance between the busiest dating place of each
+    consecutive month, summed per year. This is a lower bound on real travel (roads
+    wound; the court doubled back). A year reads as “still” if government sat
+    in one place all year, but also if its months lack dated, geocodable
+    entries, so dips overstate stillness where coverage is thin.
+  </details>
+</section>
+
+<section class="topic-section">
+  <h2>War on paper: protections and pardons</h2>
+  <div class="chart-box"><canvas id="chart-wartime"></canvas></div>
+  <div class="data-warn" id="patent-warn"></div>
+  <details class="fold data-note"><summary>Why the collapse after the 1340s?</summary>
+    Letters of protection are a <strong>Patent Roll</strong> instrument, and
+    in this corpus the Calendar of Patent Rolls has been ingested only through
+    <span class="patent-end">the early 1340s</span>; the later Patent volumes
+    aren't loaded yet. The Close Rolls continue to 1377, so the corpus doesn't
+    end, but protections and pardons fall to near zero because <em>their
+    source roll stops</em>. This drop is a coverage gap, <strong>not</strong>
+    a real decline in wartime paperwork. Once the later Patent volumes are
+    added, expect Crécy (1346) and the campaign of 1359 to 1360 to show clear peaks.
+  </details>
+</section>
+
+<section class="topic-section">
+  <h2>Chancery output by roll</h2>
+  {#- tall: eight rolls in the key, which stands under the plate now that the
+      coverage labels hold the shelf above it, take four lines on a phone -#}
+  <div class="chart-box tall"><canvas id="chart-output"></canvas></div>
+  <details class="fold data-note"><summary>What's in this number?</summary>
+    Dated entries enrolled per year, split by roll. This tracks <em>what has
+    been ingested and survives in the calendars</em>, not original chancery
+    volume. Henry III's calendars are heavily abbreviated (so his bars are
+    short); the Patent Rolls series stops in the
+    <span class="patent-end">1340s</span> while the Close Rolls run on, so the
+    later period is Close-only.
+  </details>
+</section>
+
+<section class="topic-section">
+  <h2>Where government sat, reign by reign</h2>
+  <div class="chart-head">
+    <span class="gran-switch" id="sat-toggle">
+      <a href="#" data-mode="places" class="on">Places</a>
+      <a href="#" data-mode="counties">Counties</a>
+    </span>
+    <label class="muted note">Reign
+      <select id="sat-reign"><option value="all">All reigns</option></select></label>
+  </div>
+  <div class="chart-card"><div class="chart-box tall"><canvas id="sat-pie" role="img" aria-label="Share of located business by place or county"></canvas></div></div>
+  <div class="itin-reigns" id="reign-places"></div>
+  <p class="muted note">Percentages are of that reign's
+  dated, located entries, not of all its business, since undated and
+  unplaced entries are excluded. The pie aggregates the whole corpus.</p>
+</section>
+
+<section class="topic-section">
+  <h2>Record months away from Westminster</h2>
+  <ul class="mini-list" id="record-months"></ul>
+  <p class="muted note">Busiest single months at any seat
+  other than Westminster, usually a parliament, a campaign base, or the court
+  abroad. Counts are of dated, located instruments only.</p>
+</section>
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+<script src="{{ asset('/static/js/journey.js') }}" defer></script>
+<script src="{{ asset('/static/js/itinerary.js') }}" defer></script>
+{% endblock %}

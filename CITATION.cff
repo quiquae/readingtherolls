@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Reading the Rolls"
+authors:
+  - family-names: "Factor"
+    given-names: "Creagh"
+url: "https://readingtherolls.com"
+repository-code: "https://github.com/quiquae/readingtherolls"
+license: AGPL-3.0-only
+date-released: 2026-12-16

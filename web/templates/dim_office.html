@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms office2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('People', '/people'), ('Titles and offices', '/titles'), ((office['canonical_name'] or 'Office') | sentence_case, '')]) }}
+    <div class="kicker">An office</div>
+    <h1>{{ (office['canonical_name'] or 'Office') | sentence_case }}</h1>
+  </header>
+<p>
+  {% if place %}<a href="/place/{{ place['slug'] }}">{{ place['canonical_name'] }}</a>. {% endif %}
+  {#- The holders this OFFICE has, counted off the roster the route built
+      rather than read off the stored holder_count column, which said "4
+      recorded holders" over a list of three. Not `holders | length`: the
+      list is now drawn a page at a time, and its length is the size of the
+      page, which would say "100 recorded holders" about a man's office held
+      by 7,739. The pager below reaches all of them. -#}
+  {{ "{:,}".format(holders_total) }} recorded holder{{ 's' if holders_total != 1 else '' }}.
+  {% if office['is_religious'] %}<span class="badge badge-candidate" title="A religious office (abbot, prior, dean…).">religious office</span>{% endif %}
+  {% if office['also_known_as'] %}
+  <br><span class="muted note">Every spelling this office
+    collects: <strong>{{ office['canonical_name'] | sentence_case }}</strong>{% for s in office['also_known_as'].split('; ') %},
+    {{ s | sentence_case }}{% endfor %}. The one in the heading is the
+    best-attested; the rest are the same post written differently, or damaged
+    in the scan.</span>{% endif %}
+</p>
+
+<p class="muted note">
+  The succession the rolls themselves record for this office, earliest first, a
+  finding aid drawn from the roll text, not an authoritative fasti. Spelling variants
+  of one holder now fold together where the volumes' own printed indexes attest them
+  (“Burghers” and “Burghersh” are one man when the editors say so); the opposite
+  case, one name hiding two men, is proposed from the same indexes and from
+  matched identities, and separates only after human confirmation. Until then a
+  shared name lists as one holder, and the list can be checked against printed
+  succession lists (Fasti / VCH).
+</p>
+
+{#- ONE succession, set as a dated roster: the year hangs in the margin the way
+    the printed calendars set it, and the holder's name is the line beside it.
+    There used to be a plotted roster above this list carrying the same
+    holders, the same years and the same counts, whose own row link went to an
+    anchor on this list a few inches below it. -#}
+{% if holders %}
+<ol class="roster succession-list">
+  {% for h in holders %}
+  <li id="h-{{ h['slug'] }}">
+    {% call macros.roster_row(macros.attested_years(h['first_date'], h['last_date'], h['unread_ends']),
+                              macros.roster_count(h['entry_count'] or 0),
+                              'Held across the same years as another holder, which usually means one name standing for two men.' if h['overlaps'] else '') %}
+      <a href="/person/{{ h['slug'] }}">{{ (h['name'] or h['display_name'] or h['canonical_name']) | whole_name }}</a>
+    {% endcall %}
+    {% if h['entries'] %}
+    <ul class="roster-more">
+      {% for e in h['entries'] %}
+      <li>
+        {{ macros.entry_line(e, date=e['d'], quiet=True) }}
+        <span class="muted">{{ (e['entry_text'] or '')[:160] }}{% if (e['entry_text'] or '')|length > 160 %}…{% endif %}</span>
+      </li>
+      {% endfor %}
+      {#- A cut list has to say it is cut, and where the rest is. Their name
+          above is the link to it, so this line names the page in words rather
+          than offering the same destination a second time. -#}
+      {% if (h['entry_count'] or 0) > h['entries'] | length %}
+      <li class="muted note">The earliest
+        {{ h['entries'] | length }} of {{ h['entry_count'] }}; the rest are on
+        their own page, linked above.</li>
+      {% endif %}
+    </ul>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p>No holders recorded for this office yet.</p>
+{% endif %}
+{% if pages > 1 %}
+{{ macros.page_nav(page, pages, '?page=', label='Pages of holders') }}
+{% endif %}
+
+
+<p class="muted note">
+  One row per holder, earliest first, from the first roll entry naming them in
+  this office to the last. A holder the rolls never date sorts last. These are
+  the entries' own dates, not tenure dates.{% if overlap and not overlap.on_rows and overlap.n %}
+  {{ overlap.n }} of the {{ overlap.dated }} dated holders here run across the
+  same years as another, so some of these rows will be one name standing for
+  two men.{% endif %}
+  {% if cite and SHOW_CITATIONS %}<br>Cite: {{ cite }}{% endif %}
+</p>
+{#- Every entry naming the office, held or not: an entry's words link here. -#}
+{% if named_total %}
+{%- set office_words = (office['canonical_name'] or 'office') | sentence_case %}
+{%- set office_words = office_words[:1] | lower ~ office_words[1:] %}
+<h2 id="named">Entries naming the {{ office_words }}</h2>
+<p>{{ "{:,}".format(named_total) }} entr{{ 'y names' if named_total == 1 else 'ies name' }}
+this office, with or without a holder{% if named_total > named | length %}; the
+earliest {{ named | length }}:{% else %}:{% endif %}</p>
+<ul class="roster-more">
+  {% for e in named %}
+  <li>
+    {{ macros.entry_line(e, date=e['d'], quiet=True) }}
+    <span class="muted">{{ (e['entry_text'] or '')[:160] }}{% if (e['entry_text'] or '')|length > 160 %}…{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% if named_total > named | length %}
+<p class="related-row"><a href="/search?office={{ office['slug'] }}">Every entry naming the {{ office_words }}</a></p>
+{% endif %}
+{% endif %}
+
+{{ macros.report_problem('office', report_slug) }}
+
+ </div>
+</article>
+{% endblock %}

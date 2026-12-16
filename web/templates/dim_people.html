@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms peoplelist2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">People and families</div>
+    <h1>People in the rolls</h1>
+    {{ macros.family_tabs('people', 'people') }}
+  </header>
+{#- A HUNDRED AND TWENTY WORDS OF BADGE LEGEND stood here, above the search
+    box, explaining four badges to a reader who had not yet seen one and could
+    not scroll to them without passing the search they came for.
+
+    Every one of those badges carries its own explanation on hover, in the
+    table below, at the moment a reader meets it and wonders -- which is the
+    only moment the explanation is worth anything. A legend printed in advance
+    of its symbols is a caption that would still be true if it were deleted,
+    and the site's test for a caption is exactly that.
+
+    What is left says what the page is and what it is worth, which is what the
+    other index pages say. -#}
+<p class="muted">Every person the rolls name, by modern or medieval spelling.
+Profiles are auto-extracted from the entry text;
+{% if n_verified == 1 %}one has been checked by hand{% elif n_verified %}{{ "{:,}".format(n_verified) }}
+have been checked by hand{% else %}none has yet been checked by hand{% endif %}.</p>
+
+{{ macros.search_box('/people', 'pq', 'Search people',
+   'a person’s name, e.g. Nevill, John, Burgh', q=q,
+   note='Matching: fuzzy, modern or medieval spelling.') }}
+
+{% if q %}
+<p class="result-count"><span>{{ "{:,}".format(total) }} {{ 'person' if total == 1 else 'people' }} matching “{{ q }}”.</span>
+  {% if not total %}<span>Try a surname, or a different spelling.</span>{% endif %}</p>
+{% if fuzzy %}
+<aside class="people-matches" aria-label="Close name matches">
+  <h2 class="facet-h">Close matches (medieval spelling)</h2>
+  <ul class="people-match-list">
+    {% for pp in fuzzy %}<li><a href="/person/{{ pp.slug }}">{{ pp.canonical_name }}</a>
+      <span class="facet-n">({{ "{:,}".format(pp.entry_count or 0) }})</span></li>{% endfor %}
+  </ul>
+</aside>
+{% endif %}
+{% else %}
+{#- "browse families" pointed at /browse, which has no families; pointing it at
+    /families instead made /families the one destination this page words twice,
+    since the tab bar above already offers it. The tab bar is the offer. -#}
+<p class="muted">Showing the most-attested people. {{ "{:,}".format(total) }} in all, search above.</p>
+{% endif %}
+<p class="result-count"><a class="focus-link" href="{{ toggle_singles_url }}">{% if hide_singles %}✓ Hiding single mentions, show all{% else %}Hide single-mention people{% endif %}</a>
+  <span class="help-q" tabindex="0">?<span class="tip">People named in only one entry are thin evidence: useful for coverage, noisy for browsing. This toggle filters them from the list. Search still finds them.</span></span></p>
+
+<div class="compare-controls">
+  <button type="button" id="compare-toggle" class="btn btn-small btn-secondary" aria-pressed="false">Compare people</button>
+  <span class="compare-bar" id="compare-bar" hidden>
+    <span id="compare-count">0 selected</span>
+    <button type="button" id="compare-go" class="btn btn-small">Compare selected →</button>
+    <button type="button" id="compare-clear" class="btn btn-small btn-secondary">Clear</button>
+  </span>
+</div>
+
+<table class="data-table index-stack" id="people-table">
+  <caption class="visually-hidden">People with dates, family, titles and entry counts</caption>
+  {#- "Attested", not "Active": the column holds the years the rolls name this
+      person, and on a record that pools several men those are not one man's
+      working life. The cell says which of the two it is, row by row. -#}
+  <thead><tr><th scope="col" class="cmp-col"><span class="visually-hidden">Compare</span></th><th scope="col">Name</th><th scope="col">Attested</th><th scope="col">Family</th><th scope="col">Titles</th><th scope="col">Status</th><th scope="col">Entries</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td class="cmp-col"><input type="checkbox" class="cmp-pick" value="{{ r['slug'] }}" aria-label="Select {{ r['display_name'] or r['canonical_name'] }} to compare"></td>
+      <th scope="row"><a href="/person/{{ r['slug'] }}">{{ dual.get(r['slug']) or (r['display_name'] or r['canonical_name']) | whole_name }}</a></th>
+      {#- Years, not full ISO dates: an index column is scanned, and the day of
+          the month is never what it is scanned for.
+
+          A span no life covers used to say "entries, not a life" beside the
+          years. True, and three words in every row of a long index to carry
+          it. The years themselves are the thing that looks wrong, so they
+          carry the doubt: set in the muted colour the column already uses for
+          "undated", and the sentence moved into the title where a reader who
+          wonders can find it. Nothing is hidden and nothing is repeated 60
+          times down the page. -#}
+      <td data-label="Attested">{%- set s = span_cell.get(r['slug']) %}{% if not s %}<span class="muted">undated</span>
+        {%- elif s.lifetime %}{{ s.years }}
+        {%- else %}<span class="muted" title="No single life covers these years. The record gathers everyone the rolls name this way.">{{ s.years }}</span>{% endif %}</td>
+      <td data-label="Family">{%- set f = fam_cell.get(r['slug']) %}{% if f %}<a class="link-quiet" href="/family/{{ r['surname_key'] }}"{% if f['as'] %} title="This family group's best-attested name is {{ f['label'] }}; the rolls name this person {{ f['as'] }}"{% endif %}>{{ f['label'] }} →</a>{% if f['as'] %} <span class="muted note">as {{ f['as'] }}</span>{% endif %}{% endif %}</td>
+      {#- Two titles fit the column; the "+3" has to say what it stands for,
+          and the name in this row is already the link to all of them. -#}
+      {% set tl = titles_cell.get(r['slug']) if titles_cell else (r['titles'] | clean_titles) %}
+      <td class="muted" data-label="Titles">{{- tl[:2] | join('; ') }}{% if tl | length > 2 %}
+        <span title="{{ tl[2:] | join('; ') }}">+{{ tl | length - 2 }} more</span>{% endif %}</td>
+      {#- NO WHITESPACE BETWEEN THE BRANCHES. Stacked on a phone this cell
+          is hidden by `:empty` when it has nothing to say, and 4 of these 60
+          rows have nothing to say; a newline between the ifs is not empty, so
+          they printed a bare "Status:" and stopped. -#}
+      <td data-label="Status">{%- if r['name_inferred'] %}<span class="badge badge-inferred">inferred</span>{% elif r['status'] == 'confirmed' %}<span class="badge badge-exact">✓ verified</span>{% endif -%}
+        {%- if (r['entry_count'] or 0) == 1 %} <span class="badge badge-candidate" title="Named in only one entry, thin evidence; could be one of several same-named people.">single mention</span>{% endif -%}
+        {#- The opposite fact, in the column that already carries "single
+            mention": this record is flagged as more than one man. Said here so
+            it is known before the click, not after it. -#}
+        {%- if r['id'] in pooled %} <span class="badge badge-uncertain" title="Flagged as a name that may stand for several same-named people. The profile opens with the evidence.">several people?</span>{% endif -%}</td>
+      <td data-label="Entries">{{- "{:,}".format(r['entry_count'] or 0) -}}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if pages > 1 %}
+{{ macros.page_nav(page, pages, page_url, label='People pages') }}
+{% endif %}
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+// Pick people to compare (persists across pages via sessionStorage), then
+// open the standalone /compare tool with the selection.
+(function () {
+  "use strict";
+  var KEY = "rolls.compare";
+  function get() { try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+  function set(a) { sessionStorage.setItem(KEY, JSON.stringify(a.slice(0, 6))); }
+  var bar = document.getElementById("compare-bar");
+  var count = document.getElementById("compare-count");
+  var table = document.getElementById("people-table");
+  var toggle = document.getElementById("compare-toggle");
+  function comparing() { return table && table.classList.contains("comparing"); }
+  function refresh() {
+    var sel = get();
+    document.querySelectorAll(".cmp-pick").forEach(function (cb) {
+      cb.checked = sel.indexOf(cb.value) !== -1;
+    });
+    if (count) count.textContent = sel.length + " selected" + (sel.length >= 6 ? " (max)" : "");
+    // the action bar is tied to compare mode, not to whether anything is picked
+    if (bar) bar.hidden = !comparing();
+  }
+  // Compare is an explicit mode: checkboxes stay hidden until the user opts in.
+  if (toggle) toggle.addEventListener("click", function () {
+    var on = !comparing();
+    table.classList.toggle("comparing", on);
+    toggle.setAttribute("aria-pressed", on ? "true" : "false");
+    toggle.textContent = on ? "Done comparing" : "Compare people";
+    refresh();
+  });
+  document.querySelectorAll(".cmp-pick").forEach(function (cb) {
+    cb.addEventListener("change", function () {
+      var sel = get();
+      if (cb.checked) { if (sel.indexOf(cb.value) === -1 && sel.length < 6) sel.push(cb.value); }
+      else { sel = sel.filter(function (s) { return s !== cb.value; }); }
+      set(sel); refresh();
+    });
+  });
+  var go = document.getElementById("compare-go");
+  if (go) go.addEventListener("click", function () {
+    var sel = get();
+    if (sel.length < 2) { alert("Pick at least two people to compare."); return; }
+    location.href = "/compare?" + sel.map(function (s) { return "people=" + encodeURIComponent(s); }).join("&");
+  });
+  var clr = document.getElementById("compare-clear");
+  if (clr) clr.addEventListener("click", function () { set([]); refresh(); });
+  // if a selection was carried over from another page, resume compare mode
+  if (get().length && table && toggle) {
+    table.classList.add("comparing");
+    toggle.setAttribute("aria-pressed", "true");
+    toggle.textContent = "Done comparing";
+  }
+  refresh();
+})();
+</script>
+{% endblock %}

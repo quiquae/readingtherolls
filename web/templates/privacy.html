@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="ms doc2">
+ <div>
+<div class="prose">
+<header class="page-head"><h1>Privacy</h1></header>
+<p>This site does not use analytics, tracking cookies, advertising, or user
+accounts. Server logs are kept only for security and debugging.</p>
+<p>If you flag a data issue, the contact email address is <strong>optional</strong> and is
+used only to follow up on that specific report. To deter spam we store a
+salted, daily-rotating hash of your IP address with the flag, never the raw
+address.</p>
+<p><a href="/desk">Your desk</a> is stored by your browser, not by us. The
+records you have opened, the searches you have run and which sections you had
+open are written to your browser’s own local storage, are never sent to this
+site, and are not a cookie: they travel with no request and we have no way to
+read them. Emptying the desk, or clearing this site’s data in your browser,
+removes them.</p>
+{#- The default basemap stopped being OpenStreetMap in September 2026, when
+    CARTO began stamping "API KEY REQUIRED" across its free tiles and
+    maps_common.js moved to Esri's Light Gray Canvas. A privacy page naming
+    the wrong recipient of a reader's IP address is the one page that must
+    not be out of date. -#}
+<p>Map tiles are loaded from Esri’s ArcGIS servers, and from
+<a href="https://www.openstreetmap.org" rel="external">OpenStreetMap</a> if you
+switch the basemap to “streets”. Their privacy policies apply to those
+requests:
+<a href="https://www.esri.com/en-us/privacy/overview" rel="external">Esri’s</a>
+and <a href="https://wiki.osmfoundation.org/wiki/Privacy_Policy" rel="external">the
+OSM Foundation’s</a>.</p>
+<p>Contact: the “Report a problem” form on any record page, or <a href="/about#contact">the contact section of the About page</a>.</p>
+</div>
+
+ </div>
+</article>
+{% endblock %}

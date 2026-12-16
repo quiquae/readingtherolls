@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% import "_places_nav.html" as placesnav %}
+{% block content %}
+<article class="ms placeslist2">
+ <div>
+{#- THE ORDER IS THE SITE'S ORDER NOW (docs/STYLE_PROJECT.md §3): what this is
+    and its summary, then the names it goes under, then the picture ONCE, then
+    all entries.
+
+    What stood here was a heading, two sentences, two full-size buttons to two
+    other pages, and two more sentences explaining one of the buttons -- four
+    doors and four sentences before a reader reached the search box, on the
+    page whose own job is the list at the bottom. The map is the picture and it
+    already sits below; the network and the itinerary are related pages, so
+    they read as related pages, at the end, in one line. -#}
+  <header class="page-head">
+    <div class="kicker">Places</div>
+    <h1>Places in the rolls</h1>
+    {{ macros.family_tabs('places', 'places') }}
+  </header>
+<p class="muted">Every place the rolls are issued from or name, by modern or
+medieval spelling.</p>
+
+{{ macros.search_box('/places', 'pq', 'Search places',
+   'a place, modern or medieval spelling, e.g. Bordeaux, Notingham, Burdeux',
+   q=q, note='Matching: fuzzy, modern or medieval spelling.') }}
+
+{% if q %}
+{% if county_match %}
+<aside class="suggest-box" aria-label="County match">
+  <p>“{{ q }}” is a county/country here.
+    <a href="/county/{{ county_match.slug }}"><strong>View {{ county_match.name }} →</strong></a>
+    <span class="muted">({{ county_match.places }} {{ 'place' if county_match.places == 1 else 'places' }})</span></p>
+</aside>
+{% endif %}
+<p class="result-count"><span>{{ "{:,}".format(total) }} {{ 'place' if total == 1 else 'places' }} matching “{{ q }}”{% if pages > 1 %}, showing {{ "{:,}".format(first_shown) }} to {{ "{:,}".format(first_shown + shown - 1) }}{% endif %}.</span>
+  {% if not total %}<span>Try a shorter or different spelling, or <a href="/counties">browse counties</a>.</span>{% endif %}</p>
+{% else %}
+<p class="muted note"><label><input type="checkbox" id="places-heatmap"> Heatmap view</label>. Show density (weighted by entries) instead of circles.</p>
+{{ macros.map_overlays('pl', note='Overlay:') }}
+<div id="places-map" class="map map-large" role="img"
+     aria-label="Map of geocoded locations in the corpus, marker size proportional to entry count"></div>
+<noscript><p class="muted">The map requires JavaScript; all places are listed in the table below.</p></noscript>
+{% endif %}
+
+{% if not q %}
+<p class="result-count"><span>{{ "{:,}".format(total) }} places in all, busiest
+  first{% if pages > 1 %}, showing {{ "{:,}".format(first_shown) }} to
+  {{ "{:,}".format(first_shown + shown - 1) }}{% endif %}.</span></p>
+{% endif %}
+
+<table class="data-table index-stack">
+  <caption class="visually-hidden">Places with entry counts</caption>
+  <thead><tr><th scope="col">Place</th><th scope="col">County</th><th scope="col">Geocoded</th><th scope="col">Entries</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <th scope="row">{% if r['slug'] %}<a href="/place/{{ r['slug'] }}">{{ r['canonical_name'] }}</a>{% else %}{{ r['canonical_name'] }}{% endif %}</th>
+      {#- NO WHITESPACE INSIDE THESE CELLS. Stacked on a phone an empty
+          one is removed by `:empty` so a place with no county does not read
+          "County:" and stop, and a single space would defeat that. -#}
+      <td data-label="County">{%- if r['county'] %}<a class="link-quiet" href="/county/{{ r['county'] | county_slug }}">{{ r['county'] }}</a>{% endif -%}</td>
+      <td data-label="Geocoded">{{- 'yes' if r['latitude'] is not none else 'no' -}}</td>
+      <td data-label="Entries">{{- "{:,}".format(r['entry_count'] or 0) -}}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{#- The table showed 200 of 2,361 and said nothing. The same numbered pager as
+    search, people and families, so the rest is reachable, not just implied. -#}
+{% if pages > 1 %}{{ macros.page_nav(page, pages, page_url, label='Place pages') }}{% endif %}
+
+{#- The two other ways of looking at the same places, moved off the top of the
+    page and set as related links rather than as two slabs competing with the
+    search. Each says what it is in the clause it needs and no more: the
+    network sentence used to run to two sentences and a parenthesis. -#}
+<p class="related-row note">
+  <a class="link-quiet" href="/itinerary#network">The same corridors drawn on a map →</a></p>
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<link rel="stylesheet" href="{{ asset('/static/vendor/maplibre-gl.css') }}">
+<script src="{{ asset('/static/vendor/maplibre-gl.js') }}" defer></script>
+<script src="{{ asset('/static/js/maps_common.js') }}" defer></script>
+<script src="{{ asset('/static/js/places_map.js') }}" defer></script>
+{% endblock %}

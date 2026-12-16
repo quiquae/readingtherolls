@@ -1,0 +1,6 @@
+<!-- Fixture: trimmed rows in the shape of the cached AALT HenryIII page (markdown form produced by the web-fetch tool). -->
+| **Complicated or short series listings** | [Harvard Law's Statute Books, Registers of Writs, and Manorial Court Rolls](http://www.uh.edu/waalt/index.php/Harvard_LS_Legal_History_Vols) | [Calendar of Inquisitions Post Mortem](http://books.google.com/books?id=HsxCAAAAYAAJ&printsec=frontcover&dq=Inquisitions+Post+Mortem) |
+| **[1216](http://aalt.law.uh.edu/calendars/April10.htm)**10\_Apr | -28 Oct1 | [CalPatRolls 1216-1225](http://books.google.com/books?id=X1mNo9g127MC&printsec=frontcover&source=gbs_ge_summary_r&cad=0#v=onepage&q&f=false)  OR  [CPR\_Iowa](http://sdrc.lib.uiowa.edu/patentrolls/search.html) |  | JUST1: [b](http://aalt.law.uh.edu/JUST1/JUST1_H3b.html) |
+| **[1227](http://archive.org/stream/almanacksforstud00fryerich#page/n23/mode/2up)**26\_Mar | 11 | [CalPatRolls 1225-1232](http://books.google.com/books?id=roEOkqJEpIIC&printsec=frontcover) | [Close\_Rolls 1227- 1231](http://www.archive.org/stream/closerollsofreig01grea#page/n5/mode/2up) |
+| **Calendars** | Calendar of Fine Rolls
+[Edward I](https://babel.hathitrust.org/cgi/pt?id=mdp.39015066344980;view=1up;seq=1) |

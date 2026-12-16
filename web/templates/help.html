@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="ms doc2">
+ <div>
+<header class="page-head">
+<div class="kicker">Reference</div>
+<h1>How to search</h1>
+</header>
+<p class="lead">The search box understands plain words, exact phrases, exclusions and
+wildcards. Every search also shows a “Searching for…” line so you can see exactly
+what will be counted before you trust the numbers.</p>
+
+<nav class="help-toc" aria-labelledby="toc-h">
+  <p class="figure-label" id="toc-h">On this page</p>
+  <ol>
+    <li><a href="#basics">Search syntax</a></li>
+    <li><a href="#precision">Precision and matching modes</a></li>
+    <li><a href="#filtering">Filtering and counting</a></li>
+    <li><a href="#navigating">Finding your way around the site</a></li>
+    <li><a href="#entry">Reading one entry</a></li>
+    <li><a href="#people">People, families and relationships</a></li>
+    <li><a href="#curating">Curating spellings, families and places</a></li>
+    <li><a href="#themes">Subjects, themes, connections and roles</a></li>
+  </ol>
+</nav>
+
+<div class="prose">
+<h2 id="basics">Search syntax</h2>
+<table class="data-table help-table">
+  <thead><tr><th>Type this</th><th>To get</th></tr></thead>
+  <tbody>
+    <tr><td><code>pardon westminster</code></td><td>entries containing <strong>both</strong> words (in any order).</td></tr>
+    <tr><td><code>"safe conduct"</code></td><td>the <strong>exact phrase</strong>, words adjacent and in order.</td></tr>
+    <tr><td><code>pardon -marks</code> &nbsp;or&nbsp; <code>pardon NOT marks</code></td><td>entries with <em>pardon</em> but <strong>not</strong> <em>marks</em>.</td></tr>
+    <tr><td><code>Sakeville OR Saukevill</code></td><td><strong>either</strong> word, to catch spelling variants.</td></tr>
+    <tr><td><code>pilgrim*</code></td><td>a <strong>wildcard</strong>: pilgrim, pilgrims, pilgrimage…</td></tr>
+  </tbody>
+</table>
+<p class="muted">Tip: the suggestions under the box (<strong>“Other spellings in the corpus”</strong>)
+add their word with <code>OR</code>, so clicking one widens the search rather than
+narrowing it.</p>
+
+<h2 id="precision">Precision: “Mark” the name vs. “marks” the money</h2>
+<p>By default the search matches word forms: <code>mark</code> also finds
+<em>marks</em> and <em>marked</em>, which is usually what you want. When you need a
+name and not a near-spelling, tick <strong>“Whole word only”</strong> under the search
+box: <code>mark</code> will then match only the standalone word <em>Mark</em>, never
+<em>marks</em> (money) or <em>marked</em>. Combine it with an exclusion for the
+strongest filter: <code>Mark -marks</code> with <strong>“Whole word only”</strong> ticked.</p>
+
+<h2>Matching modes</h2>
+<table class="data-table help-table">
+  <thead><tr><th>Mode</th><th>When to use it</th></tr></thead>
+  <tbody>
+    <tr><td><strong>{{ mode_labels.auto }}</strong></td><td>The default. Tries exact words first, then close spellings, then known people, so you rarely miss anything.</td></tr>
+    <tr><td><strong>{{ mode_labels.exact }}</strong></td><td>Treats everything you typed as one phrase.</td></tr>
+    <tr><td><strong>{{ mode_labels.terms }}</strong></td><td>Every word must appear; no close spellings are added.</td></tr>
+    <tr><td><strong>{{ mode_labels.fuzzy }}</strong></td><td>Finds close spellings and parts of words, for names that vary a lot or were misread in the scan.</td></tr>
+    <tr><td><strong>{{ mode_labels.phonetic }}</strong></td><td>Expands each word to its <em>spelling variants in this corpus</em> (e.g. Nevill → Neville, Nevel, Neuvyle) and searches all of them. Best for surnames and place-names.</td></tr>
+  </tbody>
+</table>
+
+<h2>Other spellings and related terms</h2>
+<p>Under the search box the site offers other spellings of your words found in
+the corpus and, for common research themes, related terms and Latin
+equivalents. Nothing is added automatically: click one to add it to your
+search, or ignore them. This is how a search for <em>pilgrimage</em> can also
+reach <em>peregrinatio</em> and <em>beyond seas</em>.</p>
+
+<h2 id="filtering">Filtering and counting</h2>
+<p>Open <strong>＋ More filters</strong> to narrow by king, roll type, act type (pardon,
+grant, licence, mandate…, each defined in the <a href="/glossary">glossary</a>),
+printed-index heading, theme, date confidence, date, county, place or person.
+Each result set reports three separate figures, because they answer different
+questions:</p>
+<ul>
+  <li><strong>Entries</strong>: calendar entries matched.</li>
+  <li><strong>Acts</strong>: the acts those entries record, one by one (one entry often bundles many: “Pardon to X… Grant to Y… The like to Z”).</li>
+  <li><strong>People named</strong>: distinct people the site links to those entries.</li>
+</ul>
+
+<h2 id="navigating">Finding your way around the site</h2>
+<p>There are four ways in, and they suit different questions.</p>
+<table class="data-table help-table">
+  <thead><tr><th>Start here</th><th>When your question is</th></tr></thead>
+  <tbody>
+    <tr><td><a href="/search">Search</a></td>
+      <td>about a subject, a phrase or a formula: pardons, safe conducts, a
+      particular manor.</td></tr>
+    <tr><td><a href="/browse">Browse</a> and <a href="/kings">Reigns</a></td>
+      <td>about a period. Browse gathers the corpus by who, where and when;
+      Reigns lists every volume read, reign by reign.</td></tr>
+    <tr><td><a href="/people">People and families</a></td>
+      <td>about a person or a family, including under spellings you do not
+      know. Search by any spelling and close matches appear separately.</td></tr>
+    <tr><td><a href="/places">Places</a>, the <a href="/map">map</a> and the
+      <a href="/network">connection graph</a></td>
+      <td>about geography: what happened at a place, which places a reign
+      touched, and which places and people cluster together.</td></tr>
+  </tbody>
+</table>
+<p>One more view answers a question the printed calendars cannot:
+<a href="/itinerary">Itinerary</a> follows where the king was, day by day,
+from the places his acts were issued at. Before concluding that something is
+absent, check “<a href="/coverage">What is here, and what is not</a>”, listed
+under <a href="/browse">Browse</a>: the corpus is uneven, and a silence may be
+a gap in coverage rather than a gap in the record.</p>
+<p class="muted">Every page can be printed. The printed version drops the
+navigation and keeps the text, its citation and the web address it came
+from.</p>
+
+<h2 id="entry">Reading one entry</h2>
+<p>On an entry page, an entry that records several acts is broken into its
+separate acts, each labelled by type. Every entry links the people named (with
+their other appearances), other entries at the same place, and the source page
+for citation.</p>
+
+<h2>Summarise a topic</h2>
+<p>From any search, open the <strong>Topic</strong> tab for a single page showing
+how often the subject occurs over time (by year, decade, reign or month), a map
+of where, the kinds of act, when in the year, how many people are named, terms
+worth adding to the search, and a CSV export. It is built to characterise a theme like <em>pilgrimage</em> or
+<em>safe conduct</em> at a glance.</p>
+
+<h2 id="people">People, families and relationships</h2>
+<p>Each person page shows their active <strong>date range</strong>, a timeline, the
+<strong>places</strong> and <strong>act types</strong> they appear in, who they are
+<strong>named alongside</strong>, any <strong>titles or offices</strong> (earl, bishop,
+steward, <em>nun</em>…), and extracted <strong>relationships</strong>.</p>
+<ul>
+  <li><strong>Biographical events</strong>: death, marriage, dower and inheritance
+  clauses are pulled out and highlighted separately, because they pin down a life.</li>
+  <li><strong>Inferred names</strong>: a woman named only as “the wife of …” is given
+  her husband’s surname and badged <span class="badge badge-inferred">name inferred</span>;
+  when she is named in her own right (e.g. <em>Margaret de Umframvill, late the wife of
+  Bartholomew de Badelesmere</em>) we keep her own name and note the married one too.</li>
+  <li><strong>Uncertainty is shown, not hidden</strong>: links that rest on a
+  reference back (“William his son”) or on weak evidence carry an <span class="badge badge-uncertain">uncertain</span> badge.</li>
+  <li><strong>Same-person &amp; family hints</strong>: the profile suggests others who may be
+  the same individual (same forename, overlapping dates) and
+  <strong>similarly-spelled families</strong> (Warenna/Warenne) without merging
+  them. Look-alikes such as Clare and Claver stay separate until a person confirms.</li>
+  <li><strong>Narrowing by years</strong>: narrow a profile to a range of years to separate a
+  father and son who share a name.</li>
+</ul>
+<h2>Searching for people directly</h2>
+{#- The table above already offers /people, as "People and families". Naming it
+    again here as "People page" made one destination read as two. -#}
+<p>The People page in the table above is a dedicated person search: type a name
+(modern or medieval spelling) to search every extracted individual, far more than
+the most-attested few shown by default. Close-spelling matches appear in their own
+panel. From a profile you can go to <strong>every family the person belongs to</strong>
+(a woman keeps links to her birth family and to each marriage), narrow by years,
+and follow the people named alongside them.</p>
+
+<h2 id="curating">Curating spellings, families and places</h2>
+<ul>
+  <li><strong>Family spellings</strong>: on a family page, open “Suggest a correction to
+  this grouping” to say a spelling belongs to another family, or does not belong
+  here.</li>
+  <li><strong>Similar families and places</strong>: look-alikes (Molis/Molyns,
+  Notingham/Nottingham) are shown but never merged automatically; a preview
+  combines them on screen, and a suggested correction sends them to a person for
+  review.</li>
+</ul>
+
+<h2 id="themes">Subjects, themes, connections and roles</h2>
+<ul>
+  {#- These were one bullet, and being one bullet is what made them look like
+      one thing. They are two, made two different ways, and only one of them
+      involves the editors at all. The editors' one goes first, because it is
+      the better of the two and a reader should meet it first. -#}
+  <li><strong>Subjects</strong> appear on an entry in two places: the line
+  <strong>“filed under”</strong>, and the <strong>Subjects</strong> list, which
+  adds subjects this site reads from the entry's own words. Each one opens
+  the other entries that carry it.</li>
+  <li><strong>Printed index headings</strong> are the editors' own subject
+  vocabulary, read out of the General Index at the back of each volume: their
+  words, chosen by people who had read the roll. The site keeps every heading
+  printed in two or more volumes, folds together the spellings the editors
+  themselves cross-reference (“Muragge. See Murage”) so filtering on one
+  returns them all, and a curator can strike any heading out. The editors
+  indexed a page, not an entry, and a printed page carries about six entries,
+  so a heading attaches to every entry on that page, and a heading on an entry
+  may have been earned by its neighbour. Where the page they cited holds only
+  one entry, the heading can only be about that one. A heading that reached an
+  entry only through its page is shown faded in the Subjects list, and one that
+  probably belongs to another entry on the page carries a question mark in the
+  “filed under” line.</li>
+  <li><strong>Themes</strong> are this site's own reading, not the editors':
+  broad groups such as <em>Land &amp; property</em>, each a short list of
+  words, and an entry falls in one when its text uses any of them. They are
+  not shown on an entry, because <em>Land &amp; property</em> on the word
+  <em>lands</em> only repeats the text, but you can filter by them under
+  ＋ More filters, where a wide sweep is useful.</li>
+  <li>Neither of these has been read by a person, and they do not agree with
+  each other: an entry can carry a theme and no printed heading, a heading and
+  no theme, or neither. Most entries carry no printed heading at all, because
+  the editors indexed lightly and no two of them indexed alike.</li>
+  <li><strong>Connections</strong>: each profile lists who the person is named
+  alongside and their extracted relationships, and each one leads to the
+  entries it was read from.
+  <a href="/people/connections">Who is around them</a> draws one person's
+  circle: marriage, family, and whoever the entries keep naming beside them. A pair
+  is one line however many entries state it. How often two people are named
+  together is weighed against how often each is named at all, so the most
+  famous do not crowd out everyone else; this is also the surest way to tell
+  same-named men apart, since a father and a son do not keep the same
+  company.</li>
+  <li><strong>Roles in transactions</strong> (marked <em>uncertain</em>): who complained, who
+  received a grant, who served whom (“steward of …”), pulled from the wording.</li>
+  <li><strong>Merge preview</strong>: on a family page, choose a surname listed
+  under “Surnames that sound close but are filed apart” to see the two families
+  combined on screen and judge the match; nothing is saved unless you suggest a
+  correction.</li>
+</ul>
+
+<p>Every merge, split and family decision is recorded in a curated file that
+travels with the corpus, so a reader can see what was decided by a person and
+what was proposed by the machine. The <strong>“Report a problem”</strong> form
+is at the foot of every record page.</p>
+</div>
+
+ </div>
+</article>
+{% endblock %}

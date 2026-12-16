@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- EVERY YEAR, WITH WHAT SURVIVES OF IT.
+
+    A year is the one axis a reader already has before they arrive: they know
+    the date of the thing they are chasing. It was also the axis this site had
+    no page for, which is why "patent rolls 1327" found nothing here.
+
+    The counts are the point as much as the links. A year holding 8,229
+    entries and a year holding 7 are not two years of equal record - they are
+    a year of good survival and a year of almost none, and printing the number
+    beside the link says so without a paragraph of explanation. -#}
+{% block content %}
+<article class="ms yearslist2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Browse', '/browse'), ('Years', '')]) }}
+    <div class="kicker">When</div>
+    <h1>The rolls year by year</h1>
+  </header>
+
+<p>{{ "{:,}".format(total) }} entries carry a year, across
+  <strong>{{ rows | length }}</strong> years{% if rows %} from
+  {{ rows[0].year }} to {{ rows[-1].year }}{% endif %}. What each year holds
+  is a fact about survival and about which volumes have been read, not about
+  how much the chancery did.</p>
+
+{%- set ns = namespace(reign='') %}
+{% for r in rows %}
+{%- if r.reign != ns.reign %}
+{%- if not loop.first %}</ul>{% endif %}
+{%- set ns.reign = r.reign %}
+<h2>{% if r.reign_code %}<a href="/king/{{ r.reign_code }}">{{ r.reign }}</a>{% else %}{{ r.reign or 'Reign not stated' }}{% endif %}</h2>
+<ul class="year-grid">
+{%- endif %}
+  <li><a href="/year/{{ r.year }}">{{ r.year }}</a><span class="muted">{{ "{:,}".format(r.n) }}</span></li>
+{%- if loop.last %}</ul>{% endif %}
+{% endfor %}
+
+<p class="related-row">
+  <a href="/coverage">Which years are missing, and why →</a></p>
+ </div>
+</article>
+{% endblock %}

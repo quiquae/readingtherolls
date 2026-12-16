@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- THE WEB OF SEATS: which places led onto which, as an explorable network.
+    A network of connections, not geography; the itinerary draws the same
+    corridors on a real map. -#}
+{% block content %}
+<article class="ms network2">
+ <div>
+
+  <header class="page-head">
+    <div class="kicker">Places · the seal's travels</div>
+    <h1>The web of seats</h1>
+    <p class="deck">Which seats led onto which: a network of connections, not geography.</p>
+    {{ macros.family_tabs('places', 'network') }}
+  </header>
+
+  <noscript><p class="note">The web is drawn with JavaScript. The same places
+  are listed at <a href="/places">Places</a> and grouped at
+  <a href="/counties">Counties</a>, and each place's own page names the seats
+  it connects to.</p></noscript>
+
+  <p class="why">Each place is a node sized by how often it was a stage on the
+  seal's travels; lines show how many journeys ran between two places. A
+  place's position reflects how it clusters with the places it travelled to,
+  not where it sits on a map.</p>
+
+  <form class="search-form" id="netjump" role="search">
+    <div class="search-bar">
+      <label class="visually-hidden" for="net-place">Focus on a place</label>
+      <input type="search" id="net-place" list="net-place-list" autocomplete="off"
+             placeholder="focus on a place, e.g. Westminster, York, Bordeaux">
+      <button type="submit"><span>Go</span></button>
+    </div>
+    <datalist id="net-place-list"></datalist>
+  </form>
+  <p class="controls">
+    <button id="net-reset" class="btn btn-small"><span>↺ Reset to focus</span></button>
+    <button id="net-fit" class="btn btn-small"><span>⤢ Fit</span></button>
+    <label><input type="checkbox" id="net-accumulate"> build up the web (keep previous places)</label>
+    <label><input type="checkbox" id="net-adjust"> adjust for popularity</label></p>
+  <p class="note">Click a place to centre the web on it; click the centred
+  place again to open its full page. Scroll to zoom, drag to move. Each node
+  shows its total recorded moves; zoom in to read the journeys on each link.
+  A name is printed at a size it can be read at or not at all, so where the
+  whole web will not fit, it opens on the place in focus, and fitted to a
+  small screen it is dots until you zoom in.</p>
+
+  <div id="net-head"></div>
+  <div class="map-wrap net-stage">
+    <div id="net-cy" role="img"
+         aria-label="Interactive network of places connected to the place in focus"
+></div>
+    <span class="map-watermark">{{ site_name }}, Creagh</span>
+  </div>
+  <p class="why">Built from the dated, geocoded entries: two places link when
+  the seal moved between them within 60 days (see the place explorer's data
+  note for caveats). The layout is a force simulation, so well-connected seats
+  pull together.</p>
+
+  <section>
+    <h2 id="net-bars-title">Most-used seats</h2>
+    <p id="net-bars-cap" class="note">By recorded moves. Click a bar to focus it in the network.</p>
+    <div id="net-bars"></div>
+  </section>
+
+  <script type="application/json" id="net-opts">{{ place_options | tojson }}</script>
+  <script type="application/json" id="net-focus0">{{ focus | tojson }}</script>
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('/static/vendor/cytoscape.min.js') }}" defer></script>
+<script src="{{ asset('/static/js/network_graph.js') }}" defer></script>
+{% endblock %}

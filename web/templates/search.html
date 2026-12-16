@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block mast_search %}{% endblock %}
+{% block content %}
+<article class="ms search2">
+ <div>
+<header class="page-head">
+  <div class="kicker">Search</div>
+  <h1>Search the rolls</h1>
+  {{ macros.family_tabs('search', 'search', q=request.url.query) }}
+</header>
+
+{#- The same box, the same button wording and the same precision vocabulary as
+    every other index on the site. The controls only this page has ride in the
+    `controls` slot, the filter fieldset in the call block, so all of it still
+    submits as one form. -#}
+{% set search_controls %}
+    <label class="toggle-line">
+      <input type="checkbox" name="whole_word" value="1" {% if p.whole_word %}checked{% endif %}>
+      Whole word only
+      <span class="help-q" tabindex="0">?<span class="tip">Find <em>mark</em> (a name) without matching <em>marks</em> (money) or <em>marked</em>. Off by default so plurals and word-stems still match.</span></span>
+    </label>
+    {#- No "How to search →" here: /help is in the masthead and in the footer
+        of this very page, so this was the third offer of one destination and
+        the second wording of it. -#}
+    <a class="mode-toggle link-quiet" href="{{ toggle_mode_url }}">{% if p.advanced %}Hide filters{% else %}＋ More filters{% endif %}</a>
+{% endset %}
+{% call macros.search_box('/search', 'q', 'Search terms',
+   'names, places, phrases, try  pardon -marks  or  "safe conduct"',
+   q=p.q, modes=mode_labels, mode=p.mode, reset=False,
+   controls=search_controls) %}
+  {% if p.advanced %}
+  <input type="hidden" name="advanced" value="1">
+  <fieldset class="adv-fields">
+    <legend>Filters</legend>
+    <div class="adv-grid">
+      <fieldset class="adv-kings">
+        <legend>King</legend>
+        {% for m in monarch_opts %}
+        <label><input type="checkbox" name="king" value="{{ m['short_code'] }}"
+          {% if m['short_code'] in p.kings %}checked{% endif %}> {{ m['name'] }}</label>
+        {% endfor %}
+      </fieldset>
+      <div>
+        <label for="roll">Roll type</label>
+        <select id="roll" name="roll">
+          <option value="">Any</option>
+          {% for r in roll_opts %}
+          <option value="{{ r.code }}" {% if p.roll == r.code %}selected{% endif %}>{{ macros.choice(r) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="etype">Act type</label>
+        <select id="etype" name="etype">
+          <option value="">Any</option>
+          {% for a in etype_opts %}
+          <option value="{{ a.code }}" {% if p.etype == a.code %}selected{% endif %}>{{ macros.choice(a) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {#- The editors' own heading, typed rather than picked: 6,106 of them is
+          too many for a list, so the commonest are offered and the rest are
+          reachable by name. Every tag chip on an entry lands here. -#}
+      <div>
+        <label for="tag">Filed under, in the printed index</label>
+        <input id="tag" name="tag" list="tag-options" value="{{ p.tag or '' }}"
+          placeholder="Murage, Cinque Ports, Hanaper" autocomplete="off">
+        <datalist id="tag-options">
+          {% for t in tag_opts %}<option value="{{ t }}"></option>{% endfor %}
+        </datalist>
+      </div>
+      <div>
+        <label for="theme">Theme</label>
+        <select id="theme" name="theme">
+          <option value="">Any</option>
+          {% for code, label in theme_labels.items() %}
+          <option value="{{ code }}" {% if p.theme == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="conf">Date confidence</label>
+        <select id="conf" name="conf">
+          <option value="">Any</option>
+          {% for c in conf_opts %}
+          <option value="{{ c.code }}" {% if p.conf == c.code %}selected{% endif %} title="{{ CONFIDENCE_HELP.get(c.code, '') }}">{{ macros.choice({'label': c.code | capitalize, 'n': c.n}) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {#- Kept, and demoted. For a range of years the timebar over the results
+          is the control: it shows which years hold anything before asking a
+          reader to choose. These two answer the question it cannot, an exact
+          day or month, and they say so rather than sitting here as a second
+          way to do the same thing. -#}
+      <div>
+        <label for="date_from">Date from <span class="muted">(YYYY, YYYY-MM or YYYY-MM-DD)</span></label>
+        <input type="text" id="date_from" name="date_from" inputmode="numeric"
+               pattern="\d{4}(-\d{2})?(-\d{2})?" value="{{ p.date_from or '' }}">
+      </div>
+      <div>
+        <label for="date_to">Date to <span class="muted">(for a range of years, drag the bar over the results)</span></label>
+        <input type="text" id="date_to" name="date_to" inputmode="numeric"
+               pattern="\d{4}(-\d{2})?(-\d{2})?" value="{{ p.date_to or '' }}">
+      </div>
+      <div>
+        <label for="county">County</label>
+        <input type="text" id="county" name="county" value="{{ p.county or '' }}">
+      </div>
+      {#- The two things a place can be to an entry, in the same words the
+          place page uses for them: the king was here, or the business was
+          about here. Both were askable only by following a link. -#}
+      <div>
+        <label for="location">Issued at
+          <span class="help-q" tabindex="0">?<span class="tip">The place the entry was given at, where the king or the clerk was. A place name or a place page address both work.</span></span>
+        </label>
+        <input type="text" id="location" name="location" value="{{ filter_names.location or p.location or '' }}" placeholder="e.g. Westminster">
+      </div>
+      <div>
+        <label for="mentions">Naming
+          <span class="help-q" tabindex="0">?<span class="tip">A place named anywhere in the entry, whatever place it was issued at: lands, churches and commissions touching it.</span></span>
+        </label>
+        <input type="text" id="mentions" name="mentions" value="{{ filter_names.mentions or p.mentions or '' }}" placeholder="e.g. Canterbury">
+      </div>
+      <div>
+        <label for="person">Person
+          <span class="help-q" tabindex="0">?<span class="tip">Entries linked to one person by name matching. Auto-extracted and unverified, so it is narrower than searching the name as text.</span></span>
+        </label>
+        <input type="text" id="person" name="person" value="{{ filter_names.person or p.person or '' }}" placeholder="a name in the rolls">
+      </div>
+      {% if has_feasts or p.feast %}
+      <div>
+        <label for="feast">Feast day</label>
+        <input type="text" id="feast" name="feast" value="{{ p.feast or '' }}" placeholder="e.g. St. Blaise">
+      </div>
+      {% endif %}
+      {# no control of their own, and a form that forgets a filter it was
+         handed sends the reader somewhere else without saying so #}
+      {% if p.volume %}<input type="hidden" name="volume" value="{{ p.volume }}">{% endif %}
+      {% if p.tag %}<input type="hidden" name="tag" value="{{ p.tag }}">{% endif %}
+    </div>
+    <div class="adv-actions">
+      <button type="submit"><span>Apply filters</span></button>
+    </div>
+  </fieldset>
+  {% endif %}
+{% endcall %}
+
+{% if interpreted %}
+<p class="explain-panel" role="status"><strong>Understood as:</strong>
+  {% if p.q %}“{{ p.q }}” + {% endif %}{% for bit in interpreted %}<span class="type-tag">{{ bit }}</span> {% endfor %}
+  or <a href="{{ literal_url }}">search the exact words instead</a></p>
+{% endif %}
+
+{% if filters %}
+<p class="explain-panel" role="status"><strong>Showing</strong>
+  {% for f in filters %}<a class="type-tag filter-chip" href="{{ f.url }}"
+    title="Remove this filter">{{ f.label | plain_dashes }} <span class="facet-x">×</span></a> {% endfor %}
+  {% if filters | length > 1 %}<a class="link-quiet" href="{{ clear_url }}">Clear all</a>{% endif %}</p>
+{% endif %}
+
+{% for u in unmatched %}
+<p class="fuzzy-note" role="status">No {{ u.kind }} in the rolls is recorded as
+  “{{ u.typed }}”, so that filter matches nothing.
+  {% if u.near %}Nearest: {% for n in u.near %}<a href="{{ n.url }}">{{ n.name }}</a>{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>
+{% endfor %}
+
+{% if explain %}
+<p class="explain-panel" role="status"><strong>Searching for</strong>
+  {% for bit in explain %}{{ bit }}{% if not loop.last %}, {% endif %}{% endfor %}{% if p.mode != 'auto' %}, using <em>{{ mode_labels[p.mode] }}</em> matching{% endif %}.
+</p>
+{% endif %}
+
+{% if subject_match %}
+<aside class="suggest-box" aria-label="Printed-index subject">
+  {#- The editors filed PAGES under a heading, and a page carries several
+      entries, so every entry on a cited page holds the heading. Saying "the
+      editors filed these entries" credits them with a precision they never
+      claimed. The count is real; the sentence now says what it counts. -#}
+  <p>“{{ subject_match.subject }}” is a heading in the printed
+    indexes. It reaches
+    <strong>{{ "{:,}".format(subject_match.n) }}</strong>
+    {{ 'entry' if subject_match.n == 1 else 'entries' }} here, by the pages the
+    editors cited under it.
+    <a href="{{ subject_match.url }}"><strong>See those entries →</strong></a></p>
+</aside>
+{% endif %}
+
+{% if top_places or top_families %}
+<aside class="people-matches" aria-label="Matching places and families">
+  {% if top_places %}
+  {#- "Place" + "es" made "Placees" on every search that matched more than one. -#}
+  <h2 class="facet-h">Place{{ 's' if top_places|length > 1 else '' }} matching “{{ p.q }}”</h2>
+  <ul class="people-match-list">
+    {% for pl in top_places %}
+    <li><a href="/place/{{ pl.slug }}">{{ pl.canonical_name }}</a>
+      {% if pl.county %}<span class="muted">, {{ pl.county }}</span>{% endif %}
+      <span class="facet-n">({{ "{:,}".format(pl.entry_count or 0) }})</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if top_families %}
+  <h2 class="facet-h">Famil{{ 'ies' if top_families|length > 1 else 'y' }} matching “{{ p.q }}”</h2>
+  <ul class="people-match-list">
+    {% for f in top_families %}
+    <li><a href="/family/{{ f.key }}">{{ f.label }}</a>
+      <span class="facet-n">({{ f.members | count_of('person', 'people') }}, {{ f.entries | count_of('entry', 'entries') }})</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</aside>
+{% endif %}
+
+{% if people %}
+<aside class="people-matches" aria-label="Matching people">
+  <h2 class="facet-h">People matching “{{ p.q }}”</h2>
+  <ul class="people-match-list">
+    {% for pp in people %}
+    <li><a href="/person/{{ pp.slug }}">{{ pp.canonical_name }}</a>
+      <span class="facet-n">({{ "{:,}".format(pp.entry_count or 0) }})</span>
+      {% if pp.status == 'confirmed' %}<span class="badge badge-exact">✓ verified</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</aside>
+{% endif %}
+
+{% if people_fallback %}
+<p class="fuzzy-note" role="status">No exact text matches for “{{ p.q }}”, showing entries linked to
+  <strong>matching people</strong> (medieval spellings differ, e.g.
+  {% for pp in people[:3] %}{{ pp.canonical_name }}{% if not loop.last %}, {% endif %}{% endfor %}).</p>
+{% endif %}
+{% if fuzzy %}
+<p class="fuzzy-note" role="status">No exact matches, showing <strong>close matches</strong> for “{{ p.q }}”.</p>
+{% endif %}
+
+{% if suggestions and (suggestions.spelling or suggestions.concept) %}
+<aside class="suggest-box" aria-label="Search suggestions">
+  {# One heading, not a heading followed by a label that says the same thing
+     again. The old box read "Also try, make sure you're catching every
+     spelling Variants in the corpus: morte 4,329 mort 192 ...", which is two
+     titles, a comma splice, and counts butted against words with nothing
+     between them. #}
+  <h2>Other spellings in the corpus</h2>
+  {% if suggestions.spelling %}
+  <div class="chip-row" data-suggest="spelling">
+    {% for v in suggestions.spelling %}
+    <button type="button" class="chip" data-word="{{ v.word }}"
+            title="{{ "{:,}".format(v.freq) }} entries use this spelling">{{ v.word }} <span class="freq">{{ "{:,}".format(v.freq) }}</span></button>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if suggestions.concept %}
+  <div class="chip-row" data-suggest="concept">
+    <span class="figure-label">Related to “{{ suggestions.concept.concept }}”</span>
+    {% for t in suggestions.concept.related %}<button type="button" class="chip" data-word="{{ t }}">{{ t }}</button>{% endfor %}
+    {% for t in suggestions.concept.latin %}<button type="button" class="chip" data-word="{{ t }}" title="Latin equivalent"><em>{{ t }}</em></button>{% endfor %}
+  </div>
+  {% endif %}
+  <p class="muted note">Click one to add it to your search. Nothing is added automatically.</p>
+</aside>
+{% endif %}
+
+
+{% if total and (p.q or p.has_filters()) %}
+<div class="counts-bar" aria-label="Result summary">
+  {#- Plain nouns that agree with their numbers. -#}
+  {%- set _acts = item_counts.total_items or 0 %}{% set _ppl = item_counts.distinct_people or 0 %}
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(total) }}</span><span class="count-label">{{ 'Entry' if total == 1 else 'Entries' }}</span></div>
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(_acts) }}</span><span class="count-label">{{ 'Act' if _acts == 1 else 'Acts' }}</span></div>
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(_ppl) }}</span><span class="count-label">{{ 'Person named' if _ppl == 1 else 'People named' }}</span></div>
+</div>
+{% endif %}
+
+{#- WHEN, asked the same way here as everywhere else. Every other list of
+    entries on this site carries the shared timebar and this page, the one
+    page that is nothing but a list of entries, had only a pair of write-in
+    year boxes folded away behind "More filters": the shape the owner ruled
+    out ("i wanted the timeline thing with the dots you could move and decide
+    your interval NOT a write-in").
+
+    It draws THIS search across every year the query reaches, so before
+    choosing an interval a reader can see which years hold anything, and the
+    handles can always be dragged back out of a window that holds nothing.
+    The precise fields stay in the filter panel, because a range of years is
+    not the same question as "on 14 June 1305", and they now point here.
+
+    Rendered whenever the query has a distribution to draw, INCLUDING where
+    this window returned nothing: that is the case where a reader most needs
+    to see where the answers actually are. -#}
+{% if year_series and (p.q or p.has_filters()) %}
+<section class="figure">
+  <div class="figure-label">These results over time</div>
+  {{ macros.entry_filter(year_series, '/search', date_from=p.date_from,
+       date_to=p.date_to, label="these results", hidden=timebar_hidden,
+       reset_href=timebar_reset) }}
+</section>
+{% endif %}
+
+<div class="search-layout">
+  {% if facet_groups and total %}
+  {#- Named, so a page that offers "every place these entries were issued at"
+      can land a reader on the list that answers it rather than at the top of
+      five hundred results. -#}
+  <aside class="facets" id="facets" aria-label="Filter results">
+    <h2 class="facet-h">Refine</h2>
+    {% for title, items in facet_groups %}
+      {% if items %}
+      <section class="facet-group">
+        <h3>{{ title }}</h3>
+        <ul>
+          {#- An applied facet is stated, not offered again: its removal chip
+              is in the Showing row above, and that chip is the one place a
+              filter comes off. Two links to the same place, worded twice,
+              read as two different things (the one-destination guard caught
+              exactly that when this was tried, 2026-08-16). -#}
+          {% for it in items %}
+          <li>{% if it.active %}<span class="facet-line facet-active" aria-current="true" title="Applied. Remove it with its × in the Showing row above."><span>{{ it.label }}</span><span class="facet-n">{{ "{:,}".format(it.n) }}</span></span>
+          {% else %}<a class="facet-line" href="{{ it.url }}"><span>{{ it.label }}</span><span class="facet-n">{{ "{:,}".format(it.n) }}</span></a>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    {% endfor %}
+  </aside>
+  {% endif %}
+
+  <section class="results" aria-label="Search results">
+    <p class="result-count">
+      {% if p.q or p.has_filters() %}
+        <span>{{ "{:,}".format(total) }} {{ 'entry' if total == 1 else 'entries' }}{% if p.q %} {% if fuzzy %}near{% else %}for{% endif %} “{{ p.q }}”{% endif %}, {% if p.q and not people_fallback %}ranked by relevance{% else %}chronological{% endif %}</span>
+        {% if total %}<a class="focus-link" href="{{ focus_toggle_url }}">{% if focus %}✓ Showing matching sentences{% else %}Show only matching sentences{% endif %}</a>{% endif %}
+        {% if export_url and total and not DEMO_MODE %}<a class="export-link" href="{{ export_url }}">Export CSV</a>{% endif %}
+      {% else %}
+        <span>All {{ "{:,}".format(total) }} entries, chronological. Add a term or filters to narrow.</span>
+      {% endif %}
+    </p>
+
+    {#- A filter the corpus cannot hold is not a query that was too narrow, and
+        telling the reader to use fewer words when the fault is ours reads as a
+        reproach. Name the control, say what the corpus does hold, and offer
+        the link that takes it off. -#}
+    {% for ef in empty_filters %}
+      <p class="no-results"><strong>{{ ef.label }}</strong> matches nothing here.
+        {{ ef.words }}{% if ef.holds %} This corpus records {{ ef.holds }}.{% endif %}
+        <a href="{{ ef.url }}">Search without it</a>.</p>
+    {% endfor %}
+    {% if not total and not empty_filters %}
+      <p class="no-results">No entries matched. Try fewer words, the <strong>Fuzzy</strong> or <strong>Sounds-like</strong> matching mode, a broader date range, or check the spelling, medieval names vary widely (e.g. “Westm’” for Westminster). See <a href="/help">how to search</a>.</p>
+    {% endif %}
+
+    {#- Where this page starts in the whole result set. One expression, read
+        by the list marker and by the result cursor carried into each record,
+        so the number beside a result and the number on the record it opens
+        can never disagree. -#}
+    {% set _n0 = (p.page - 1) * page_size %}
+    {#- THE RESULT SET, CARRIED FORWARD (DESIGN-RULES R-49). `in` is this
+        search's own relative address, path and query together, which is the
+        same shape a person's or a place's entry list carries, so one
+        component on the record serves all three and the record page has to
+        know nothing about searching. Empty on an unsearched /search, where
+        there is no result set to be in. -#}
+    {% set _in = (request.url.path ~ '?' ~ request.url.query) | urlencode if request.url.query else '' %}
+    <ol class="results result-list" start="{{ _n0 + 1 }}">
+      {% for item in results %}
+      {% set r = item.row %}
+      {#- `r<n>`, n the position its link carries: the cursor's way back lands here. -#}
+      <li class="result" data-year="{{ (r['entry_date'] or '')[:4] or 0 }}" id="r{{ _n0 + loop.index }}">
+        <div class="result-margin">
+          <span class="yr">{% if r['entry_date'] %}<time datetime="{{ r['entry_date'] }}">{{ r['entry_date'] | long_date }}</time>{% else %}Undated{% endif %}</span>
+          {% if r['location_name'] %}<span>{{ r['location_name'] }}</span>{% endif %}
+          {% if r['primary_type'] %}<span>{{ type_labels.get(r['primary_type'], r['primary_type']) }}{% if r['n_items'] and r['n_items'] > 1 %} +{{ r['n_items'] - 1 }}{% endif %}</span>{% endif %}
+          <span>{{ r['king_name'] | king_dates }}, {{ r['roll_name'] }}</span>
+          {% if r['membrane'] %}<span>m. {{ r['membrane'] }}</span>{% endif %}
+          {{ macros.confidence_badge(r['date_confidence'], None) }}
+          {{ macros.language_badge(r['volume_language']) }}
+        </div>
+        <div class="result-body">
+          {#- `q` highlights the term on the record; `in`, `n` and `of` say
+              which result set the reader is in and where. Two jobs, so two
+              parameters, and `q` is left exactly as it was. None of them
+              reaches rel=canonical: seo.canonical_url keeps only `page`. -#}
+          <a class="result-h" href="/entry/{{ r['slug'] }}{% if p.q or _in %}?{% endif %}{% if p.q %}q={{ p.q | urlencode }}{% endif %}{% if p.q and _in %}&amp;{% endif %}{% if _in %}in={{ _in }}&amp;n={{ _n0 + loop.index }}&amp;of={{ total }}{% endif %}"><span class="result-snippet {% if item.focused %}focused{% endif %}">{{ item.snippet }}</span></a>
+          {% if item.repeats %}
+          <p class="note result-repeats" title="The roll enrolled this same text more than once, annual re-appointments and “the like” runs repeat membrane after membrane.">Enrolled again:
+            {% for rp in item.repeats %}{{ macros.entry_line(rp, date=(rp['membrane'] or rp['entry_date'] or 'again')) }}{{ ', ' if not loop.last }}{% endfor %}</p>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+
+    {% if pages > 1 %}
+    {{ macros.page_nav(p.page, pages, page_url) }}
+    {% endif %}
+
+    {# What this list leaves out, and why. The corpus holds second scans of
+       printed pages it already has, the publisher's advertisements, and OCR
+       wreckage; none belongs in a result list, and saying nothing about them
+       was its own untruth. #}
+    {% if exclusion_ledger and (p.q or p.has_filters()) %}
+    <p class="muted exclusion-ledger">{% for line in exclusion_ledger %}{{ line }}{{ ' ' if not loop.last }}{% endfor %}</p>
+    {% endif %}
+  </section>
+</div>
+ </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('/static/js/search.js') }}" defer></script>
+{% endblock %}

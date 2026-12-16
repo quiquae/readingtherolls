@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms familieslist2">
+ <div>
+  <header class="page-head">
+    <div class="kicker">People and families</div>
+    <h1>Families of the rolls</h1>
+    {{ macros.family_tabs('people', 'families') }}
+  </header>
+<p class="muted">Surname groups across the corpus, ordered by prominence.
+Each family collects every spelling variant of one surname; open a family to
+see its members by generation, a timeline, and curation tools. Looking for an
+individual? The People tab above searches them by name.</p>
+
+{{ macros.search_box('/families', 'fq', 'Search families',
+   'a surname, e.g. Burgh, Nevill, Mohun', q=q,
+   note='Matching: fuzzy, and the spellings the printed index links to yours.') }}
+
+{% if q %}
+<p class="result-count"><span>{{ "{:,}".format(total) }} {{ 'family' if total == 1 else 'families' }} matching “{{ q }}”</span>
+  <span class="muted">(includes spellings the printed index links to your search)</span>
+  {% if not total %}<span>Try a shorter spelling.</span>{% endif %}</p>
+{% else %}
+<p class="muted">Showing the most prominent of {{ "{:,}".format(total) }} families.</p>
+{% endif %}
+
+{#- THE WAY TO THE OTHER 88,204.
+
+    This index is ordered by prominence and stops at 200 pages of 60, so it
+    reaches 12,000 of 100,204 families however long a reader scrolls. The
+    alphabet is the axis that reaches all of them, and a link from here is
+    also the only reason a crawler ever finds one: a URL in the sitemap with
+    no link pointing at it is what Search Console files under "Discovered -
+    currently not indexed", and it is holding 971,054 of ours. -#}
+<nav class="alphabet" aria-label="Families by first letter">
+  <span class="muted">Every family, by name:</span>
+  {%- for a in 'abcdefghijklmnopqrstuvwxyz' %}
+  <a href="/families/{{ a }}">{{ a | upper }}</a>
+  {%- endfor %}
+</nav>
+
+<table class="data-table index-stack">
+  <caption class="visually-hidden">Families with member counts, spellings, active dates and entries</caption>
+  <thead><tr><th scope="col">Family</th><th scope="col" class="fam-n">Members</th><th scope="col" class="fam-n">Spellings</th><th scope="col">Active</th><th scope="col" class="fam-n">Entries</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <th scope="row"><a href="/family/{{ r['surname_key'] }}">{{ r['label'] }}</a></th>
+      <td class="fam-n" data-label="Members">{{- "{:,}".format(r['members'] or 0) -}}</td>
+      <td class="fam-n" data-label="Spellings">{{- r['spellings'] or 1 -}}</td>
+      {#- WRITTEN, not drawn. "for families the 'active' thing when sorting
+          should say a date? not sure why its a bar lol" -- and that is right
+          about THIS column: it sits in a sortable table beside Members,
+          Spellings and Entries, every one of them a number a reader can read
+          and compare, and it alone answered with a picture. A bar has no value
+          to read off it, so sorting by it looked broken.
+
+          The timeline is not gone, it is where it works: inside a family page,
+          where the rows are the members of one family drawn on one scale and
+          the comparison is the point. -#}
+      {#- Years, not days: at list scale the day-month is noise and every
+          long envelope reads 1199 to 1508 anyway; the family page has the
+          full dates. -#}
+      <td class="fam-years" data-label="Active">{%- if r['date_min'] and r['date_max'] %}{{ r['date_min'][:4] }}{% if r['date_max'][:4] != r['date_min'][:4] %} to {{ r['date_max'][:4] }}{% endif %}{% else %}Undated{% endif -%}</td>
+      <td class="fam-n" data-label="Entries">{{- "{:,}".format(r['entries'] or 0) -}}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{#- The axis went with the bars it scaled. A year axis under a column of
+    written dates measures nothing. -#}
+
+{#- The same pager as search and people: numbered pages, so a reader can jump
+    rather than click Next until they arrive. It was the one list on the site
+    that offered only the adjacent page. -#}
+{% if pages > 1 %}
+{{ macros.page_nav(page, pages, page_url, label='Family pages') }}
+{% endif %}
+ </div>
+</article>
+{% endblock %}

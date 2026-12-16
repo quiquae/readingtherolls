@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- THE WAY INTO THE CONNECTIONS.
+
+    What stood here was a paged list of the whole edge set, 92,908 rows of
+    "A and B, exact, 34 times", under four paragraphs on Chung-Lu expectation
+    and degree-preserving shuffles. It answered no question anybody arrives
+    with. The question people arrive with is about ONE person, so this page is
+    a way to find that person and nothing else: type a name, or take one of the
+    circles the corpus itself has the most in. -#}
+{% block content %}
+<article class="ms circles2">
+ <div>
+
+  <header class="page-head">
+    <div class="kicker">People · connections</div>
+    <h1>Who is around them</h1>
+    <p class="deck">the people the rolls name together, one person at a time</p>
+    {#- WHAT A CIRCLE IS AND IS NOT. Every relative here is a reading of a
+        clause in an entry, so the list is a set of proposals, and the
+        breakdown per row says how well each one is attested in the project's
+        three words rather than in a score. The three add up to the number
+        beside them: each relative is counted once, worst reading winning. -#}
+    <p class="note">Each relative is a proposal read out of a clause in an
+      entry, not a fact checked against another source.
+      <span class="badge badge-exact">exact</span> is one the entry states
+      plainly, <span class="badge badge-inferred">inferred</span> one worked
+      out from the wording, <span class="badge badge-uncertain">uncertain</span>
+      one the clause would not give up cleanly.</p>
+    {{ macros.family_tabs('people', 'connections') }}
+  </header>
+
+  {#- The site's one search control, not a second one written here. -#}
+  <div>
+  {{ macros.search_box('/people/connections', 'circ-q', 'Find a person',
+                       'A name', q=q, reset=False) }}
+  </div>
+
+  {#- index-stack, as every other index table is: below 52rem this one alone
+      kept five columns side by side and scrolled, so the Entries column and
+      most of "How well attested" sat off a phone's screen. -#}
+  <table class="data-table index-stack">
+    <caption class="visually-hidden">People with relatives named, the years
+      the connections were read from, how well each is attested, and entries</caption>
+    <thead><tr><th scope="col">Person</th><th scope="col">Relatives named</th>
+      {#- THE YEARS THE CONNECTIONS WERE READ FROM. "we need **years** not
+          just # entries": every relationship row carries the entry it came
+          out of, so this is the span of those entries, not of the record. -#}
+      <th scope="col">Years</th><th scope="col">How well attested</th><th scope="col">Entries</th></tr></thead>
+    <tbody>
+    {%- for r in rows %}
+      <tr>
+        <th scope="row"><a href="/person/{{ r.slug }}/connections">{{ r.name | whole_name }}</a></th>
+        <td class="mono" data-label="Relatives named">{{- "{:,}".format(r.kin) -}}</td>
+        <td class="mono" data-label="Years">{%- if r.y0 %}{{ r.y0 }}{% if r.y1 and r.y1 != r.y0 %} to {{ r.y1 }}{% endif %}{% else %}<span class="muted">undated</span>{% endif -%}</td>
+        <td class="n" data-label="Attested">{%- if r.n_exact %}{{ r.n_exact }} exact{% endif %}{%
+          if r.n_inferred %}{{ ', ' if r.n_exact }}{{ r.n_inferred }} inferred{% endif %}{%
+          if r.n_uncertain %}{{ ', ' if r.n_exact or r.n_inferred }}{{ r.n_uncertain }} uncertain{% endif -%}</td>
+        <td class="mono" data-label="Entries">{{- "{:,}".format(r.entry_count or 0) -}}</td>
+      </tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+  {%- if not rows %}
+  <p class="note">No name here matches that.</p>
+  {%- endif %}
+ </div>
+</article>
+{% endblock %}

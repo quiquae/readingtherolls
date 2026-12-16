@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page_title %}{{ page_title }} · {{ site_name }}{% else %}{{ site_name }}, search the medieval royal record calendars{% if meta.date_min %}, {{ meta.date_min[:4] }} to {{ meta.date_max[:4] }}{% endif %}{% endif %}</title>
+<meta name="description" content="{{ meta_description | default('Reading the Rolls: a free scholarly search and analysis layer over the calendared records of medieval England: the Patent, Close and Fine Rolls and more, machine-read from public-domain scans of the printed calendars.', true) }}">
+{% if GOOGLE_VERIFY %}<meta name="google-site-verification" content="{{ GOOGLE_VERIFY }}">{% endif %}
+{% if BING_VERIFY %}<meta name="msvalidate.01" content="{{ BING_VERIFY }}">{% endif %}
+<link rel="icon" href="{{ asset('/static/img/favicon.svg') }}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ asset('/static/img/favicon.svg') }}">
+{#- A PAGE THAT IS NOT THERE MUST NOT NOMINATE ITSELF. Every 404 on this
+    site carried `<link rel="canonical" href="...the missing url...">` and
+    `<meta name="robots" content="index, follow">`, so the site invited a
+    crawler to index each address it does not have, and offered that
+    address as the canonical version of itself. Search Console is already
+    holding 971,054 of this site's URLs as "Discovered - currently not
+    indexed" and the access log shows a standing crawl, so the supply of
+    bad addresses is not hypothetical. -#}
+{% if not is_error %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+<meta name="robots" content="{{ meta_robots | default('index, follow', true) }}">
+{% set _ogdesc = meta_description | default('A free scholarly search and analysis layer over the calendared records of medieval England: the Patent, Close and Fine Rolls and more, machine-read from public-domain scans of the printed calendars.', true) %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site_name }}">
+<meta property="og:title" content="{% if page_title %}{{ page_title }}{% else %}{{ site_name }}{% endif %}">
+<meta property="og:description" content="{{ _ogdesc }}">
+{% if not is_error %}<meta property="og:url" content="{{ canonical }}">{% endif %}
+<meta property="og:image" content="{{ site_base }}/static/img/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reading the Rolls: the calendared records of medieval England, searchable as one corpus">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{% if page_title %}{{ page_title }}{% else %}{{ site_name }}{% endif %}">
+<meta name="twitter:description" content="{{ _ogdesc }}">
+<meta name="twitter:image" content="{{ site_base }}/static/img/social-card.png">
+<!-- No webfont is fetched or preloaded: the stacks in site.css are system
+     faces (Charter or Cambria, then Georgia; the platform sans), so nothing
+     crosses the network and no page waits on a download to show text. -->
+<link rel="stylesheet" href="{{ asset('/static/css/site.css') }}">
+<link rel="stylesheet" href="{{ asset('/static/css/print.css') }}" media="print">
+{% if jsonld_json %}<script type="application/ld+json" nonce="{{ csp_nonce }}">{{ jsonld_json | safe }}</script>{% endif %}
+{#- The drawn palette first: every script is deferred, deferred scripts run
+    in document order, and a page's head block can load a map script
+    (/map loads maps_common.js there) that would otherwise run before the
+    palette exists. -#}
+<script src="{{ asset('/static/js/palette.js') }}" defer></script>
+{#- a page adds what only it needs (a map or chart library) here -#}
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="site-name" href="/">
+      <span class="site-name-over">Royal record calendars{% if meta.date_min %}, {{ meta.date_min[:4] }} to {{ meta.date_max[:4] }}{% endif %}</span>
+      <span class="site-name-main">{{ site_name }}</span>
+    </a>
+    {#- The search box lives in the masthead (DESIGN-RULES R-54): a real input
+        on every page, so"Search" needs no link of its own. Four doors beside
+        it: Browse (show me what you have), Map (the one door that is not a
+        list), Help and About; Cite where citations are on. Every destination
+        that ever left this bar is still one click away on /browse. -#}
+{#- one search box per page: the search page hides this one and keeps its own -#}
+{% block mast_search %}
+    <form class="mast-search" action="/search" method="get" role="search">
+      <label class="visually-hidden" for="mast-q">Search the rolls</label>
+      <input type="search" id="mast-q" name="q" placeholder="A name, place or word" autocomplete="off">
+      <button type="submit">Search</button>
+    </form>
+{% endblock %}
+    {#- THE ONLY WAY INTO THE NAVIGATION ON A PHONE, and until 22 September
+        2026 it did not exist. site.css hides .main-nav below 52rem and shows
+        it again only when something adds .open; the toggle that would do
+        that was styled in the stylesheet and queried by site.js and was in
+        no template, so on every screen under 832px the main navigation --
+        Browse, Map, Desk, Help, About, Cite -- was invisible and
+        unreachable, and the footer was the only way anywhere.
+
+        A CHECKBOX, not a button, because site.js opens with "the site works
+        fully without JavaScript" and a scholarly site should mean it. The
+        trade-off is honest: a checkbox discloses as a checkbox rather than
+        announcing expanded/collapsed the way a button with aria-expanded
+        would. Reaching the navigation at all is worth more than the nicer
+        announcement of a control that is not there. -#}
+    <input type="checkbox" id="nav-open" class="nav-open visually-hidden">
+    <label class="nav-toggle" for="nav-open">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+      <span class="visually-hidden">Menu</span>
+    </label>
+    <nav aria-label="Main navigation">
+      <ul class="main-nav" id="main-nav">
+        <li><a href="/browse"{% if request.url.path == '/browse' %} aria-current="page"{% endif %}>Browse</a></li>
+        <li><a href="/map"{% if request.url.path == '/map' %} aria-current="page"{% endif %}>Map</a></li>
+        {#- The reader's own door, beside the archive's two. It is in the
+            masthead and not the footer because its whole job is re-entry:
+            coming back to a half-finished thread is not something a reader
+            should have to scroll to the bottom of a page to do. -#}
+        <li><a href="/desk"{% if request.url.path == '/desk' %} aria-current="page"{% endif %}>Desk</a></li>
+        <li><a href="/help"{% if request.url.path == '/help' %} aria-current="page"{% endif %}>Help</a></li>
+        <li><a href="/about"{% if request.url.path == '/about' %} aria-current="page"{% endif %}>About</a></li>
+        {% if SHOW_CITATIONS %}<li><a href="/cite"{% if request.url.path == '/cite' %} aria-current="page"{% endif %}>Cite</a></li>{% endif %}
+      </ul>
+    </nav>
+  </div>
+</header>
+{#- THE YELLOW "WORK IN PROGRESS" BANNER IS GONE. It was the first coloured
+    thing on every page of the site and what it said was "don't trust this" --
+    above the search box, above the name, above the entries, on 584,660 pages.
+    The claim is true and it is kept; it has moved to one grey line in the
+    footer, said once, which is exactly what Companies House does with "does
+    not check the accuracy of the information filed". Stage 4, tier 1 of three
+    (docs/DESIGN.md): furniture, entity, statement. -#}
+{% if meta.is_fixture %}
+<div class="fixture-banner" role="status">
+  <strong>Development sample</strong>, not the full corpus. This instance is
+  running on a {{"{:,}".format(meta.entry_count) }}-entry fixture for development and review.
+</div>
+{% endif %}
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+{#- A PRINTED SHEET MUST SAY WHERE IT CAME FROM. Print hides the header and
+    the footer, correctly, since both are navigation, and with them went the
+    only thing on the page carrying its own address: measured, a printed
+    entry and a printed person page had no URL on them anywhere. On an
+    edition meant to be cited that is the one line a sheet cannot lose. It sits OUTSIDE <main>, because it is
+    page furniture and not part of the record: inside, a text scan of main
+    read the "0.0" of a 127.0.0.1 test URL as a confidence score. -#}
+<p class="print-src">{{ site_name }}. {{ canonical }}. Consulted {{ today }}.</p>
+<footer class="site-footer">
+  <div class="footer-inner">
+    {% if DEMO_MODE %}<p class="footer-caveat">People, families and
+      relationships are machine-extracted from the printed calendars and are
+      not verified. <a href="/help#people">How to read that</a>.</p>{% endif %}
+    <p class="footer-ack">A research tool for the
+      calendared records of medieval England, {% if meta.has_ref %}the reference edition text and
+      newly machine-read public-domain scans{% else %}machine-read from public-domain scans of the printed
+      calendars{% endif %}. Names are matched through the calendars' own printed indexes.</p>
+    {#- ONE wording per destination, the masthead's where the masthead has one. -#}
+    <ul class="footer-links">
+      <li><a href="/people">People</a></li>
+      <li><a href="/places">Places</a></li>
+      <li><a href="/families">Families</a></li>
+      <li><a href="/titles">Titles</a></li>
+      <li><a href="/kings">Reigns</a></li>
+      <li><a href="/coverage">Coverage</a></li>
+      <li><a href="/document-types">Document types</a></li>
+      <li><a href="/help">Help</a></li>
+      {% if SHOW_CITATIONS %}<li><a href="/cite">Cite</a></li>{% endif %}
+      <li><a href="/about">About</a></li>
+      <li><a href="/privacy">Privacy</a></li>
+      <li><a href="/about#contact">Report a problem</a></li>
+      {% if support_url %}<li><a href="{{ support_url }}" rel="external">Support on Ko-fi</a></li>{% endif %}
+    </ul>
+    <p class="footer-build" title="Built {{ meta.build_date }}">Corpus built {{ meta.build_day }}, {{"{:,}".format(meta.entry_count) }} entries{% if meta.date_min %}, {{ meta.date_min[:4] }} to {{ meta.date_max[:4] }}{% endif %}.</p>
+  </div>
+</footer>
+<script nonce="{{ csp_nonce }}">window.PRV_COVERAGE = {{ COVERAGE_JSON | default('null') | safe }};</script>
+<script src="{{ asset('/static/js/desk.js') }}" defer></script>
+<script src="{{ asset('/static/js/watermark.js') }}" defer></script>
+<script src="{{ asset('/static/js/coverage.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+<script src="{{ asset('/static/js/site.js') }}" defer></script>
+</body>
+</html>

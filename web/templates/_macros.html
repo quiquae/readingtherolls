@@ -1,0 +1,1387 @@
+{#- The language of the text itself, shown only where it is NOT the
+    English calendar a reader is promised on the home page.
+
+    21 volumes are the Latin originals and 2 are mixed: 75,330 entries,
+    12.9%. The other 87% carry nothing, for the reason the date chip on
+    nine rows in ten is a fault and not a feature -- a badge every row
+    wears tells a reader nothing. The default is stated once, in prose,
+    where the site describes itself.
+
+    Tests `== 'latin'` and `== 'mixed'`, never `!= 'english'`: on a corpus
+    built before etl.volumelanguage the column is absent and this arrives
+    as None, which must read as "not known", not as "Latin". -#}
+{% macro language_badge(lang) -%}
+{%- if lang == 'latin' %}<span class="label" title="This volume prints the Latin of the roll itself, not a Victorian editor's English summary of it.">Latin original</span>
+{%- elif lang == 'mixed' %}<span class="label" title="This volume prints both the Latin of the roll and English summaries; which one an entry is has not been checked entry by entry.">Latin and English</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro confidence_badge(conf, help, label='date') -%}
+<span class="badge badge-{{ conf }}" title="{{ help.get(conf, '') if help else '' }}">
+  {%- if conf == 'exact' %}{{ label }}: exact{% elif conf == 'inferred' %}{{ label }}: inferred{% else %}{{ label }}: uncertain{% endif -%}
+</span>
+{%- endmacro %}
+
+{# THE ENTRY-FILTER BAR WAS HERE: a year slider plus dropdowns, on the person
+   page and the place page. It is gone, with its stylesheet and its script,
+   which every page on the site was loading for the two that used it.
+
+   It filtered the rows the page had already rendered, and both pages cap that
+   at five hundred. So on Hugh le Despenser, whose record holds 3,188, and on
+   Westminster, which holds 190,000, the bar looked like a filter over the
+   record and was a filter over a sample of it. Every job it did is done by a
+   control that acts on the whole: years by the decade chips, places and act
+   types by the "Ways in" chips, and any combination of them by the search,
+   which both pages already link.
+
+   The site now has one shape for narrowing a list, a chip with a true count
+   that opens a real page, and no page has two ways to ask one question. #}
+
+{#- One panel, every format a tab: "make it nice and techy with the copy
+    thing the cool websites use", then "can we make it nice ui"
+    (2026-11-09). Each tab is a radio, its label and its text, so the tabs
+    work with scripting off; site.js only reveals Copy. A file format's
+    Download shows beside Copy while its tab is open. The full sentence
+    keeps id="citation-text". -#}
+{% macro glyph(name) -%}
+<svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+{%- if name == 'copy' %}<rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/>
+{%- elif name == 'check' %}<path d="M2.5 8.5l3.5 3.5 7.5-8"/>
+{%- elif name == 'download' %}<path d="M8 1.5v9m-4-4 4 4 4-4M2 14.5h12"/>
+{%- endif %}</svg>
+{%- endmacro %}
+
+{% macro citation_block(cite, how=True) -%}
+{% if SHOW_CITATIONS %}
+<section class="citation-block" aria-labelledby="cite-heading">
+  <div class="cite-head">
+    <h2 id="cite-heading">Cite this</h2>
+    {% if how %}<a class="cite-how" href="/cite">How to cite</a>{% endif %}
+  </div>
+  <div class="cite-panel">
+  {%- for f in citation_formats(cite) %}
+    <input type="radio" class="cite-pick visually-hidden" name="cite-format" id="cite-pick-{{ f.key }}"{% if loop.first %} checked{% endif %}>
+    <label class="cite-tab" for="cite-pick-{{ f.key }}">{{ f.name }}</label>
+    {%- if f.code %}
+    <pre class="cite-code" id="cite-{{ f.key }}" data-format="{{ f.key }}">{{ f.html }}</pre>
+    {#- rel=nofollow: three more URLs per page, of no use to a crawler -#}
+    <a class="cite-act" href="?cite={{ f.key }}" rel="nofollow" download>{{ glyph('download') }}<span class="visually-hidden">Download {{ f.name }}, </span>.{{ f.key }}</a>
+    {%- else %}
+    <p class="citation-text" id="{{ 'citation-text' if loop.first else 'cite-' ~ f.key }}">{{ f.text }}</p>
+    {%- endif %}
+  {%- endfor %}
+    <button type="button" class="cite-act copy-btn" hidden><span class="copy-face">{{ glyph('copy') }}Copy</span><span class="copy-face" aria-hidden="true">{{ glyph('check') }}Copied</span></button>
+  </div>
+  <span class="copy-feedback visually-hidden" role="status" aria-live="polite"></span>
+</section>
+{% endif %}
+{%- endmacro %}
+
+{% macro type_label(code) -%}
+{{ TYPE_LABELS.get(code, code) if code else '' }}
+{%- endmacro %}
+
+{# One choice in a filter menu. The count is the number of entries picking it
+   returns, and is left off entirely when there is nothing to count over: a
+   number that is not that is worse than no number. #}
+{% macro choice(o) -%}
+{{ o.label }}{% if o.n is not none %} ({{ "{:,}".format(o.n) }}){% endif %}
+{%- endmacro %}
+
+{#- R-89: the chrome prints "14 May 1268" and ISO belongs in attributes.
+    This printed its arguments raw, so /family/burg read "1304-12-26 to
+    1353-09-02" in its years column. `long_date` (web.textfmt) is the one
+    formatter and returns a partial date unchanged, so a year alone stays a
+    year alone and is never dressed as a full date. The ISO goes into a
+    datetime attribute, where a machine can still read it. -#}
+{% macro daterange(dmin, dmax) -%}
+{% if dmin and dmax %}{% if dmin == dmax %}<time datetime="{{ dmin }}">{{ dmin | long_date }}</time>{% else %}<time datetime="{{ dmin }}">{{ dmin | long_date }}</time> to <time datetime="{{ dmax }}">{{ dmax | long_date }}</time>{% endif %}{% else %}undated{% endif %}
+{%- endmacro %}
+
+{#- Years attested for one row, where an end may have been dropped as a
+    misread numeral (analytics.readable_span). "before 1330" is true where
+    "1025 to 1330" was not, and a row with nothing readable left says so. -#}
+{% macro attested_years(first, last, unread=0) -%}
+{%- if first and last %}{{ first[:4] }}{% if last[:4] != first[:4] %} to {{ last[:4] }}{% endif %}
+{%- elif last %}<span title="The other end of this span was a misread numeral, outside every reign in this corpus, so it is not shown.">before {{ last[:4] }}</span>
+{%- elif first %}<span title="The other end of this span was a misread numeral, outside every reign in this corpus, so it is not shown.">from {{ first[:4] }}</span>
+{%- elif unread %}<span title="Both dates on this row were misread numerals, outside every reign in this corpus.">dates not read</span>
+{%- else %}undated{% endif -%}
+{%- endmacro %}
+
+{% macro person_chip(p) -%}
+<a class="person-chip" href="/person/{{ p['slug'] }}">{{ (p['display_name'] or p['canonical_name']) | whole_name }}</a>
+{%- if p['status'] == 'confirmed' %} <span class="badge badge-exact" title="Checked and confirmed by the site author.">✓ verified</span>{% endif -%}
+{%- endmacro %}
+
+{# Standard map overlay/terrain control bar. `prefix` namespaces the checkbox
+   ids ({prefix}-roads etc.); wire them with window.PRV_attachOverlays in JS.
+   The reusable way to offer the same cited overlays on every map. #}
+{% macro map_overlays(prefix, note="") -%}
+<div class="itin-controls" role="group" aria-label="Map overlays">
+  {% if note %}<span class="muted note">{{ note }}</span>{% endif %}
+  <label class="muted note"><input type="checkbox" id="{{ prefix }}-roads"> Gough Map roads</label>
+  <label class="muted note"><input type="checkbox" id="{{ prefix }}-rivers"> navigable rivers</label>
+  <label class="muted note"><input type="checkbox" id="{{ prefix }}-bridges"> bridges (to 1250)</label>
+  <label class="muted note"><input type="checkbox" id="{{ prefix }}-monastic"> monastic houses</label>
+  <label class="muted note"><input type="checkbox" id="{{ prefix }}-terrain"> terrain (relief)</label>
+</div>
+{%- endmacro %}
+
+{# ONE report-a-problem form for every public entity (task #27). Posts to the
+   one /report/{kind}/{slug} endpoint; vocabulary and the timing token come
+   from app globals, so any template can drop this in with a single line. #}
+{#- ONE WORDING, and the blurb is gone. It read "Spotted an error, a wrong date
+    or place, a misread text, people wrongly combined or split? Reports keep
+    the corpus trustworthy." -- twenty words listing the options the Issue type
+    select lists underneath it, closing on a sentence that would still be true
+    if deleted. It also advertised the family page's OWN merge form's job on
+    every one of the seven pages that carry this.
+
+    WHAT THE REPORT CARRIES: the kind and the slug are in the action URL, so a
+    report always names the record it came from; `about` names it for the
+    READER, so they can see what they are about to report before they send it.
+    That matters most where the page is a view of a record rather than the
+    record itself -- the connections map is about a person, and says so.
+
+    OPEN BY DEFAULT: folded shut on 2026-09-09, it went unseen at the foot of
+    every page until the owner asked for it back on 2026-11-09. desk.js still
+    remembers a reader who closes it. -#}
+{% macro report_problem(kind, slug, heading='Report a problem', about='') -%}
+<section class="flag-section" aria-labelledby="flag-h-{{ kind }}">
+  <details class="fold" open>
+  <summary id="flag-h-{{ kind }}">{{ heading }}</summary>
+  {%- if about %}
+  <p class="note flag-about">{{ about }}</p>
+  {%- endif %}
+  <form class="flag-form" action="/report/{{ kind }}/{{ slug }}" method="post">
+    <div class="hp-field" aria-hidden="true">
+      <label for="website-{{ kind }}">Leave this field empty</label>
+      <input type="text" id="website-{{ kind }}" name="website" tabindex="-1" autocomplete="off">
+    </div>
+    <input type="hidden" name="flag_token" value="{{ make_flag_token() }}">
+    <div class="flag-grid">
+      <div>
+        <label for="issue-{{ kind }}">Issue type</label>
+        <select id="issue-{{ kind }}" name="issue_type" required>
+          <option value="">Choose…</option>
+          {% for t in ISSUE_TYPES %}<option value="{{ t }}">{{ ISSUE_LABELS[t] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="contact-{{ kind }}">Your email <span class="muted">(optional)</span></label>
+        <input type="email" id="contact-{{ kind }}" name="contact" maxlength="200">
+      </div>
+    </div>
+    <label for="note-{{ kind }}">What’s wrong? <span class="muted">(up to 2000 characters)</span></label>
+    <textarea id="note-{{ kind }}" name="note" rows="4" maxlength="2000"></textarea>
+    <button type="submit"><span>Submit report</span></button>
+    <p class="note">Or write to
+      <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+  </form>
+  </details>
+</section>
+{%- endmacro %}
+
+{# ONE search box for every index page. The button wording, the reset link and
+   the optional precision control live here, so six pages cannot drift into six
+   wordings of one control. `modes` is a code to label map taken from
+   querylex.MODE_LABELS, which is the site's single vocabulary for how exact a
+   match is; a page passes only the subset it can honour. Pages with no
+   precision control say how they match in `note` instead, because a reader who
+   is not offered the choice still has to know what was done with their words.
+   Extra controls (whole-word, filters) come in through {% call %}. #}
+{% macro search_box(action, id, label, placeholder, q='', modes=None, mode='',
+                    mode_help='', note='', reset=True, controls='') -%}
+<form class="search-form" action="{{ action }}" method="get" role="search">
+  <div class="search-bar">
+    <label class="visually-hidden" for="{{ id }}">{{ label }}</label>
+    <input type="search" id="{{ id }}" name="q" value="{{ q }}"
+           placeholder="{{ placeholder }}" autocomplete="off">
+    <button type="submit"><span>Search</span></button>
+  </div>
+  <div class="search-controls">
+    {% if modes %}
+    <span class="control-chip">
+      <label for="{{ id }}-mode">Matching</label>
+      <select id="{{ id }}-mode" name="mode">
+        {% for code, lbl in modes.items() %}<option value="{{ code }}"{% if mode == code %} selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select>
+      {% if mode_help %}<span class="help-q" tabindex="0">?<span class="tip">{{ mode_help }}</span></span>{% endif %}
+    </span>
+    {% elif note %}<span class="search-note muted">{{ note }}</span>
+    {% endif %}
+    {{ controls }}
+    {% if reset and q %}<a class="link-quiet" href="{{ action }}">Show all</a>{% endif %}
+  </div>
+  {% if caller %}{{ caller() }}{% endif %}
+</form>
+{%- endmacro %}
+
+{# Every cut list says it is cut and offers the rest. A cap is never printed as
+   a total: `total` is a real COUNT, `shown` is only how many are drawn here.
+   One wording for all of them, so a reader learns it once. #}
+{% macro showing_note(shown, total, href='', link_text='', pick='first') -%}
+{% if total and shown < total %}<p class="showing-note muted">Showing
+  the {{ pick }} {{ "{:,}".format(shown) }} of {{ "{:,}".format(total) }}.{% if href %}
+  <a href="{{ href }}">{{ link_text or 'See all ' ~ "{:,}".format(total) ~ ' →' }}</a>{% endif %}</p>
+{% endif %}
+{%- endmacro %}
+
+{# HOW SURE WE ARE THAT TWO PEOPLE BELONG TOGETHER, in the project's three
+   words and never as a number. etl.network decides the word from measured
+   mass against a shuffled null; the reader gets the word and, on hover, the
+   sentence behind it. Written once because the person page, the entries page
+   and the connections list all show it. #}
+{% macro edge_confidence(conf, help) -%}
+{%- if conf %}<span class="badge badge-{{ conf }}" title="{{ help.get(conf, '') }}">{{ conf }}</span>{% endif -%}
+{%- endmacro %}
+
+{# WAYS IN: the named routes through one person's entries. Each way says what
+   it rests on, because a way in that reads the entry ("both names are in it")
+   and a way in that slices the calendar ("enrolled under Edward II") are not
+   the same kind of thing, and only the first is evidence about which man this
+   is. Counts here are counted, never limited: each chip's number is the length
+   of the list it opens. #}
+{% macro ways_in(axes, edge_help, intro='') -%}
+{% if axes %}
+<section class="ways-in" aria-labelledby="ways-in-h">
+  <h2 id="ways-in-h">Ways in</h2>
+  {% if intro %}<p class="note">{{ intro }}</p>{% endif %}
+  <div class="facts">
+    {% for ax in axes %}
+    <div class="facts-row">
+      {#- what the way rests on: the entry itself (evidence about which man
+          this is) or a slice of the calendar; the note under the chips says
+          the same in a sentence -#}
+      <div class="facts-label">{{ ax.label }} <span class="label" title="{{ ax.footing_note }}">{{ ax.footing }}</span></div>
+      <div class="facts-values">
+        <p class="chip-row">
+        {#- A chip is navigation, not a claim: the name and the size of the
+            list it opens, nothing else. What the editors call the pair is a
+            claim, and it is made where its evidence can hang off it, in the
+            "Appears with" list and on the connections page. -#}
+        {% for it in ax['items'] %}
+        <a class="chip{% if ax.active == it.value %} on{% endif %}" href="{{ it.href }}"
+           {% if ax.active == it.value %}aria-current="true"{% endif %}
+           {% if it.aside %}title="The rolls call this person {{ it.aside }} of {{ it.label }}."{% endif %}>{{ it.label | whole_name }}<span class="freq">{{ "{:,}".format(it.n) }}</span></a>
+        {% endfor %}
+        </p>
+        <p class="note way-note">{{ ax.note }}
+          {% if ax.all_href and ax.total and ax['items'] | length < ax.total %}
+          <a href="{{ ax.all_href }}">{{ ax.all_text }} ({{ "{:,}".format(ax.total) }}) →</a>
+          {% endif %}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{%- endmacro %}
+
+{% macro page_nav(page, pages, page_url, label='Result pages') -%}
+{#- page_url: a callable (page -> href) or a prefix the page number is appended to -#}
+{%- macro u(n) %}{{ page_url(n) if page_url is callable else page_url ~ n }}{% endmacro -%}
+<nav class="pagination" aria-label="{{ label }}">
+  {% if page > 1 %}<a href="{{ u(page - 1) }}" rel="prev">← Previous</a>{% endif %}
+  {% set lo = [1, page - 4] | max %}{% set hi = [pages, page + 4] | min %}
+  <span class="page-numbers">
+  {% if lo > 1 %}<a href="{{ u(1) }}">1</a>{% if lo > 2 %}<span class="muted">…</span>{% endif %}{% endif %}
+  {% for n in range(lo, hi + 1) %}{% if n == page %}<span class="page-here" aria-current="page">{{ n }}</span>{% else %}<a href="{{ u(n) }}">{{ n }}</a>{% endif %}{% endfor %}
+  {% if hi < pages %}{% if hi < pages - 1 %}<span class="muted">…</span>{% endif %}<a href="{{ u(pages) }}">{{ "{:,}".format(pages) }}</a>{% endif %}
+  </span>
+  {% if page < pages %}<a href="{{ u(page + 1) }}" rel="next">Next →</a>{% endif %}
+</nav>
+{%- endmacro %}
+
+{#- THE INLINE ENTRY LINE, the one compact way an entry is cited in a list:
+    the date as the link, Undated said the same way everywhere, an optional
+    muted tail after it. Eight templates hand-rolled this with drift; the
+    lint (test_entry_lists_share_one_shape) keeps it here. -#}
+{% macro entry_line(e, date=None, tail='', quiet=False, q='', fallback=None) -%}
+{#- R-89: the link reads "12 July 1230", not "1230-07-12". A succession list
+    is almost nothing BUT these links -- /office/sheriff-of-york printed 134
+    ISO dates and no prose -- so the rule is most visible exactly where it was
+    least kept. long_date returns anything it cannot parse unchanged, so a
+    caller passing an already-formatted date is not harmed. -#}
+{#- A DAY ITS MONTH CANNOT HOLD IS NOT A DATE. 64,310 entries have no
+    resolved date and 32,998 of them still print a raw fragment here; 991 of
+    those are impossible -- "May 0", "June 38", "Nov. 31", "Dec. 39" -- and
+    were offered as dated links among the real ones. `printed_date` refuses
+    those and the row falls back to whatever the caller knows, or to
+    whatever the caller passes as `fallback` -- /year knows its own year --
+    or to "Undated", which is true where the fragment was not. It refuses and does
+    not repair: nothing guesses what "June 38" was meant to be. This lived in
+    dim_year.html alone, which fixed one page of the dozen that print these. -#}
+<a{% if quiet %} class="link-quiet"{% endif %} href="/entry/{{ e['slug'] }}{% if q %}?q={{ q | urlencode }}{% endif %}">{{ (((date | printed_date) or e['entry_date'] or fallback) | long_date) or 'Undated' }}</a>
+{#- `entry-snippet` as well as `muted`: the styling is unchanged and
+    the markup now SAYS this is the roll's own words. A checker
+    reading /year/1327 counted 35 em dashes here and called them
+    interface text; they are the Victorian editor's, and the class
+    is how a machine can tell. -#}
+{%- if tail %} <span class="muted entry-snippet">{{ tail }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro entry_label(e, with_date=True) -%}
+{#- What an entry IS, for links that would otherwise read as a bare date.
+    `with_date=False` for a caller that has already put the date in the margin
+    (the dated roster), so the row does not print it twice.
+
+    An entry with no type, no place and no date used to render as the single
+    word "Entry": a link naming nothing, which "Entries like this one" showed
+    five of. Where the caller supplies `head` (the opening words) that is used
+    instead; callers that do not are unaffected, because Jinja reads a missing
+    column as undefined.
+
+    The date goes through `long_date` (R-89). It was printed raw, so a page
+    headed "11 July 1313" listed its own neighbours as "1357-07-14". -#}
+{%- if e['primary_type'] and e['primary_type'] != 'other' -%}
+{{ TYPE_LABELS.get(e['primary_type'], e['primary_type']) }}
+{%- elif e['head'] -%}
+“{{ e['head'] | trim | truncate(52, False, '') }}…”
+{%- else -%}Entry{%- endif -%}
+{%- if e['location_name'] %} at {{ e['location_name'] }}{% endif -%}
+{%- if with_date and e['entry_date'] %}, {{ e['entry_date'] | long_date }}{% endif -%}
+{%- endmacro %}
+
+{% macro rel_source(r) -%}
+{#- A relationship or role is a reading of an entry, so it has to say which entry.
+    Where one entry attests it, that entry is the link. Where several do, the
+    count opens and lists every one of them: it used to sit as plain text beside
+    a link to the earliest, naming a number with no way to reach it. The list is
+    the whole of it, never a first few, so the count stays a real count. -#}
+{%- if r.n_entries and r.n_entries > 1 and r.entries %}
+<details class="rel-src"><summary>{{ r.n_entries }} entries</summary>
+  {#- Each line is BYTE-IDENTICAL markup to the single-entry citation below:
+      muted date, then the label as the link, one line. The roster grid that
+      stood here set its dates in the display serif and stacked date over
+      label in this narrow context -- "the font for the dates is still
+      patently not the same!!" (owner). One shape, single or many. -#}
+  <ul class="mini-list">
+  {%- for e in r.entries %}
+    <li><span class="muted">{{ (e.entry_date | long_date) or 'Undated' }}</span>
+      <a class="link-quiet" href="/entry/{{ e.slug }}">{{ entry_label(e, False) }}</a></li>
+  {%- endfor %}
+  </ul>
+</details>
+{%- elif r.entries and r.entries | length == 1 %}
+{#- ONE ENTRY, WORDED THE SAME WAY AS THE MANY. The single case used to be a
+    bare date and the list above says "Grant at Westminster", so a page holding
+    both offered one entry under two wordings, which is the thing this site
+    keeps having to take back out. The date sits outside the anchor, exactly as
+    it sits outside it in the roster, so the LINK reads the same either way. -#}
+{%- set e = r.entries[0] %} <span class="muted">{{ (e.entry_date | long_date) or 'Undated' }}</span>
+<a class="link-quiet" href="/entry/{{ e.slug }}"
+  title="The entry this was read from">{{ entry_label(e, False) }}</a>
+{%- elif r.src_slug %} <a class="link-quiet" href="/entry/{{ r.src_slug }}"
+  title="The entry this was read from">{{ r.src_date or 'Undated' }}</a>
+{%- endif %}
+{%- endmacro %}
+
+{#- THE DATED ROSTER: one row of a list whose subject is WHEN.
+
+    An office's holders, a person's offices, the names a woman was enrolled
+    under. All the same shape, so they share one setting instead of three.
+
+    This was a bar chart on a shared axis, and the owner asked three times to
+    be rid of it: "i dislike the bar format style for the tenure of the
+    grants", then "the bars just look bad", then, of the roster that replaced
+    it, "i still don't like the graph STYLE for this". They were right about
+    the substance as well as the look. A holder attested inside one year drew
+    as a 4px tick, most rows stand for one or two entries, and the reader was
+    asked to read a picture holding less than the words beside it. The second
+    version kept the axis's furniture, three ruled columns and a right-aligned
+    count, so it still read as a plot of rows rather than as a list.
+
+    What it is now is the convention the printed calendars themselves use: the
+    DATE hangs in the margin, set in the page's display face with tabular
+    figures, and the sentence about it is set beside it. "1297" is a complete
+    statement about a one-year attestation and a tick is not; "1360 to 1364"
+    says at a glance that this one is a run. No rules between the columns, no
+    row stripes, no right-aligned column of numbers: a hanging indent and the
+    text face are the whole of it.
+
+    The one thing a shared axis showed and words could not, that two rows run
+    across the same years, is printed on the row it belongs to, in words.
+
+    TWO SLOTS. `when` is the margin date and the {% call %} body is the CLAIM,
+    the one thing the row is asserting. `note` is the apparatus under it: who,
+    how many, how sure, read from where. They used to be one run of fragments
+    joined by full stops, which rendered
+
+        1304 to 1381  Widowed by 1316 (Order at Westminster). husband Andrew
+        de Saukevill. exact 21 entries
+
+    -- "husband" lowercase after a full stop, "exact" with nothing to attach
+    to, the count run on to the end. Splitting them costs no words and lets
+    one thing lead.
+
+    `count` is the quiet tail on the claim line, for the rosters whose whole
+    subject is a number (an office's entries). Only ONE thing in a row is ever
+    a link: every caller pairs this with something that already links the same
+    name, and offering one destination twice in two wordings is the thing this
+    site keeps having to take back out. -#}
+{% macro roster_row(when, count='', note='') -%}
+<span class="roster-row">
+  <span class="roster-when">{{ when }}</span>
+  <span class="roster-what">{{ caller() }}{% if count %} <span class="roster-n">{{ count }}</span>{% endif %}</span>
+  {%- if note %}<span class="roster-note">{{ note }}</span>{% endif %}
+</span>
+{%- endmacro %}
+
+{#- How many entries a roster row stands for, in the site's one wording. The
+    office page said "2 entries" and the person page said "×2" of the same
+    fact on the same day. -#}
+{% macro roster_count(n) -%}
+{%- if n and n > 1 %}{{ "{:,}".format(n) }} entries{% elif n == 1 %}1 entry{% endif -%}
+{%- endmacro %}
+
+{#- A band's entry count, and the way to them: the count IS the link, so the
+    row carries no second label sending a reader to the same place. Where the
+    rolls go on enrolling after the death that closes the band, that number
+    rides on the same count rather than taking a line of its own under the
+    row: it is a fact ABOUT this count, not a second statement. -#}
+{% macro life_count(n, href, after=0) -%}
+<span class="life-count"><a class="link-quiet" href="{{ href }}" title="This record, narrowed to these years">{{ roster_count(n) }}</a>
+{%- if after %}, <span title="Enrolled after the death that closes this band: his estate being wound up, or the next man of this name.">{{ "{:,}".format(after) }} after the death</span>{% endif %}</span>
+{%- endmacro %}
+
+{#- THE ENTRY FILTER: the one control on any list of entries, anywhere.
+
+    "and everything needs to ahve the same filters -- we need consistency",
+    and before it "simplify + clean up the filtering for entries on the person
+    page (and other pages) to just the timebar? (+ maybe with a link to filter
+    more through search or something?)".
+
+    So it is ONE macro and every page with a list of entries calls it, rather
+    than each template growing its own. That is the diagnosis in
+    docs/STYLE_PROJECT.md: every good idea was re-invented slightly
+    differently and nothing could notice.
+
+    TWO PARTS, AND ONLY TWO. A time bar, because when is the one question
+    every list of entries wants asked; and one link into /search arriving
+    pre-filled on this record, because that page filters the WHOLE corpus, can
+    combine questions, and carries the printed-index field. Nothing else beside
+    them -- "i kind of dislike the need to click tonsof buttons too".
+
+    IT FILTERS THE WHOLE LIST. The controls this replaces filtered the rows the
+    page had already rendered, and these pages stop at 500: choosing
+    "Westminster" on Westminster's own page filtered 500 of 190,000 and said
+    so nowhere. This submits date_from/date_to to the route, which re-queries,
+    so every count, map and chart on the page moves with it.
+
+    A RANGE YOU DRAG, NOT A FORM YOU TYPE IN. "i wanted the timeline thing with
+    the dots you could move and decide your interval NOT a write-in" -- said
+    after this control had been rebuilt twice and arrived, both times, as a
+    pair of From/To boxes with a picture above them. Two handles run along the
+    year axis and the interval between them is the filter. Nobody types a year.
+
+    The plot behind the handles is the decade run the old chips used to be,
+    drawn instead of listed, so a reader can see which years hold anything
+    before choosing -- which is why a From/To form was the wrong shape for this
+    question: it asked the reader to know the answer before they could ask it.
+
+    IT WORKS WITH NO JAVASCRIPT, which is this site's rule. `input type=range`
+    is a native drag: the handles move, the form GETs, the route re-queries.
+    What script adds is the readout moving WHILE you drag and the two handles
+    refusing to cross; without it the readout is the window in force and
+    catches up on submit, which is late but never wrong.
+
+      series        analytics `per_year` ({key, n}), counted over the WHOLE
+                    list. Already computed for the summary, and the decade run
+                    elsewhere on the page is summed from this same series, so
+                    drawing it costs no query.
+      here          the URL this list lives at; the form GETs it back.
+      search_href   /search pre-filled for this record, e.g. /search?person=x.
+                    Omitted, no link is offered rather than an empty search.
+      date_from/to  the window in force: where the handles start, and whether
+                    to offer the way back to the whole record.
+      years         (from, to) over the WHOLE record, for the axis. `rows` is
+                    counted inside the window, so an axis taken off it rescaled
+                    on every submit and vanished at one decade -- taking the
+                    way back to the whole record with it, since that link lives
+                    in this form. Without it the axis falls back to the rows,
+                    which is right for a caller with no window.
+
+    Any page with a list of entries should call this and add no filter of its
+    own. One call per page: the handles carry fixed ids so the readout can
+    name them.
+
+      hidden        (name, value) pairs to carry through the submit, from
+                    `hidden_pairs`. A GET form sends its fields and NOTHING
+                    else: the query string on `here` is discarded by the
+                    browser, so a page whose list is already narrowed by
+                    other things has to hand them over here or dragging the
+                    years silently widens everything else. The search page is
+                    the caller that needs this; a person or place page has
+                    its state in the path and passes nothing.
+      reset_href    where "Whole record" goes, if not back to `here`. Same
+                    reason: on search, `here` is bare /search, and sending a
+                    reader there would throw away their query along with
+                    their years. -#}
+{% macro entry_filter(series, here, search_href='', date_from='', date_to='',
+                      label='these entries', years=None, hidden=None,
+                      reset_href='') -%}
+{%- set series = series or [] %}
+{%- set d0 = (years[0] | int) if years and years[0] else (series[0].key if series else 0) %}
+{%- set d1 = (years[1] | int) if years and years[1] else (series[-1].key if series else 0) %}
+{%- set w = d1 - d0 %}
+{%- if w > 0 or search_href %}
+<div class="entry-filter">
+{%- if w > 0 %}
+{#- Where the handles sit. A window wider than the plot, or backwards, is
+    clamped rather than drawn off the end of its own axis: a handle hanging
+    past the scale is a bug that looks like a finding. -#}
+{%- set y0 = [[(date_from or '')[:4] | int(d0), d0] | max, d1] | min %}
+{%- set y1 = [[(date_to or '')[:4] | int(d1), y0] | max, d1] | min %}
+<form class="timebar" method="get" action="{{ here }}" aria-label="Narrow {{ label }} by year">
+  {%- for hk, hv in (hidden or []) %}
+  <input type="hidden" name="{{ hk }}" value="{{ hv }}">
+  {%- endfor %}
+  {#- THE ENTRIES THEMSELVES, as lines. "and get rid of the weird decade bar
+      things?? i'd rather just have lines for the entries so i could see how
+      thick it was or something not the weird decade bar chart thing".
+
+      A decade column drew a boundary the rolls do not have and hid where
+      inside the ten years its entries actually fall: 1,711 entries in the
+      1300s and 1,017 in the 1310s were two slabs, and the run of writs that
+      stops dead in 1326 was invisible inside one of them. A line per year
+      shows the stop.
+
+      DENSITY IS INK, not height. Lines pile up where the record is busy and
+      thin out where it is not, so "how thick it was" is read off the strip
+      directly. A year holding one entry is a hairline; a year holding two
+      hundred is solid. Nothing is bucketed and nothing is scaled to a maximum
+      the reader cannot see.
+
+      NOTHING IS DROPPED, AND NOTHING NEEDS TO BE. The count of elements here
+      is bounded by the AXIS, not by the record: one per year that holds
+      anything, so at most the ~310 years this corpus covers whether the list
+      is Joan de Sakeville's 22 entries or Westminster's 183,000. That is a
+      bound, not a cap -- every entry is represented, and no page can be made
+      to emit more lines than there are years in the rolls.
+
+      `series` is analytics `per_year`, which the summary already computes and
+      the decade run is itself summed from, so this asks the database for
+      nothing new. -#}
+  <div class="timebar-plot" aria-hidden="true">
+    {%- set peak = (series | map(attribute='n') | max) if series else 1 %}
+    {%- for r in series if r.key >= d0 and r.key <= d1 %}
+    {#- Faint at one entry, solid well before the peak: a record with a single
+        enormous year would otherwise render every other year invisible. The
+        curve is deliberately steep at the bottom, because the question a
+        reader asks of this strip is "is there anything here at all". -#}
+    {%- set ink = [0.18 + (r.n / (peak * 0.35 if peak > 2 else 1)), 1] | min %}
+    <span class="timebar-tick" data-year="{{ r.key }}"
+       style="left:{{ '%.3f' | format((r.key - d0) * 100.0 / w) }}%;opacity:{{ '%.2f' | format(ink) }}"
+       title="{{ r.key }}, {{ roster_count(r.n) }}"></span>
+    {%- endfor %}
+    <span class="timebar-window" data-tb-window
+          style="left:{{ '%.2f' | format((y0 - d0) * 100.0 / w) }}%;width:{{ '%.2f' | format((y1 - y0) * 100.0 / w) }}%"></span>
+  </div>
+  {#- THE TWO HANDLES. Stacked on one rail so they share an axis; only the
+      thumbs take a pointer, so the rail between them is not a click target
+      that would jump a handle the reader was not holding. -#}
+  <div class="timebar-rail">
+    <span class="timebar-track" aria-hidden="true"></span>
+    <input class="timebar-handle" id="tb-from" type="range" name="date_from" data-tb="from"
+           min="{{ d0 }}" max="{{ d1 }}" step="1" value="{{ y0 }}" aria-label="Earliest year">
+    <input class="timebar-handle" id="tb-to" type="range" name="date_to" data-tb="to"
+           min="{{ d0 }}" max="{{ d1 }}" step="1" value="{{ y1 }}" aria-label="Latest year">
+  </div>
+  <p class="timebar-scale" aria-hidden="true"><span>{{ d0 }}</span><span>{{ d1 }}</span></p>
+  <p class="timebar-foot">
+    <output class="timebar-out" for="tb-from tb-to" data-tb-out>{{ y0 }} to {{ y1 }}</output>
+    <button type="submit">Show</button>
+    {%- if date_from or date_to %} <a class="link-quiet" href="{{ reset_href or here }}">Whole record</a>{% endif %}
+    {%- if search_href %}<a class="link-quiet timebar-more" href="{{ search_href }}">More filters in the search →</a>{% endif %}
+  </p>
+</form>
+{%- elif search_href %}
+<p class="entry-filter-out"><a class="link-quiet" href="{{ search_href }}">More filters in the search →</a></p>
+{%- endif %}
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{#- THE LIFE TIMELINE: the one place this site draws a span.
+
+    Every band this record holds, laid on ONE strip scaled to the reigns the
+    corpus covers. `span` is analytics.reign_span, measured off the monarchs
+    table; with no span there is no scale, so nothing is drawn.
+
+    IT IS AN AXIS, NOT A PROGRESS BAR. "i wanted a little life timeline like
+    the family ones we used to have for the individuals!!! NOT just writing out
+    the year" -- the family timeline this descends from carried a labelled year
+    axis and the individual's did not, so the individual's read as a filled
+    strip with two numbers under it. The years are ticked and named here, which
+    is the difference between a bar and a timeline; and because the scale is
+    the CORPUS, the axis is the same on every person page, so a reader learns
+    it once and can compare two people by eye.
+
+    Clamped to the strip on purpose. A misread numeral puts a band in 1025,
+    and a segment hanging off the left of its own scale is a bug that looks
+    like a finding. -#}
+{% macro lifebar(bands, span, marks=None, axis=True, label='', series=None,
+                 index=False) -%}
+{%- if span %}
+{%- set c0 = span[0] %}{% set c1 = span[1] %}{% set w = (c1 - c0) or 1 %}
+{%- set drawn = bands | selectattr('y0') | list %}
+{%- if drawn %}
+{#- THE STRIP. Two things, drawn one over the other.
+
+    THE BAND is the EXTENT: first dated entry to last, pale, because a span is
+    the weakest thing this record knows. It says only "somewhere in here".
+
+    THE ENTRIES are the INK. "i want to see the entry marks on the timelines!"
+    -- one hairline per year that holds anything, weighted by how much it
+    holds, so the shape of the record is on the strip: where the writs are
+    thick, where they thin, and where they stop. On Hugh le Despenser the run
+    ends dead in 1326, four weeks after both Despensers were hanged, and the
+    death bound drawn below it lands on the same year. A band alone hid that
+    exactly as the decade columns did.
+
+    NOT CLICKABLE, AND THAT IS THE POINT. The ticks this restores were dropped
+    because each was a 1.5px link where WCAG asks for 24px. Drawing them was
+    never the problem; making each one a target was. They are decoration here,
+    out of the tab order, and the ROW carries the label and the click.
+
+    BOUNDED BY THE AXIS. One element per YEAR that holds anything, never one
+    per entry, so a member with 20 entries and Westminster with 183,000 emit
+    the same order of marks. A bound, not a cap: no entry has an element of
+    its own to be dropped from. -#}
+<div class="lifebar{% if series %} lifebar-dense{% endif %}"{% if series and index %} data-index{% endif %} role="img"
+  aria-label="{{ label ~ ', a' if label else 'A' }}ttested {{ drawn[0].y0 }} to {{ drawn[-1].y1 or drawn[-1].y0 }}{% if drawn | length > 1 %}, in {{ drawn | length }} bands{% endif %}{% if axis %}, on a scale of {{ c0 }} to {{ c1 }}{% endif %}.">
+  {%- for b in drawn %}
+  {%- set l = [[(b.y0 | int - c0) * 100.0 / w, 0] | max, 100] | min %}
+  {%- set r = [[((b.y1 or b.y0) | int - c0) * 100.0 / w, 0] | max, 100] | min %}
+  <span class="lifebar-seg" style="left:{{ '%.2f' | format(l) }}%;width:{{ '%.2f' | format(r - l) }}%"
+    title="{{ b.y0 }}{% if b.y1 and b.y1 != b.y0 %} to {{ b.y1 }}{% endif %}, {{ roster_count(b.n) }}"></span>
+  {%- endfor %}
+  {%- if series %}
+  {%- set peak = (series | map(attribute='n') | max) or 1 %}
+  {%- for r in series if r.key >= c0 and r.key <= c1 %}
+  {%- set ink = [0.22 + (r.n / (peak * 0.35 if peak > 2 else 1)), 1] | min %}
+  <span class="lifebar-ink" data-year="{{ r.key }}"
+    style="left:{{ '%.3f' | format((r.key - c0) * 100.0 / w) }}%;opacity:{{ '%.2f' | format(ink) }}"
+    title="{{ r.key }}, {{ roster_count(r.n) }}"></span>
+  {%- endfor %}
+  {%- endif %}
+</div>
+{%- if axis %}{{ year_axis(span) }}{% endif %}
+{%- endif %}
+{%- endif %}
+{%- endmacro %}
+
+{#- THE AXIS, on its own, because a STACK of bars shares one.
+
+    Ticked at a round interval chosen off the width of the scale, so a 300-year
+    corpus is marked by century and a short one is not left with a single tick.
+    Where the scale is too narrow to carry two, the two ends are named instead:
+    a scale with one number on it is not a scale.
+
+    Drawn once under a single bar (the person page) and once under a whole
+    column of them (the family page). Sixty rows would otherwise carry sixty
+    identical axes, and the axis is the same on every page in the site because
+    the scale is the corpus. -#}
+{% macro year_axis(span) -%}
+{%- if span %}
+{%- set c0 = span[0] %}{% set c1 = span[1] %}{% set w = (c1 - c0) or 1 %}
+{%- set astep = 100 if w > 200 else (50 if w > 80 else (20 if w > 30 else 10)) %}
+{%- set ticks = range(((c0 // astep) + 1) * astep, c1 + 1, astep) | list %}
+{%- if ticks | length > 1 %}
+<p class="lifebar-axis" aria-hidden="true">
+  {%- for y in ticks %}
+  <span style="left:{{ '%.2f' | format((y - c0) * 100.0 / w) }}%">{{ y }}</span>
+  {%- endfor %}
+</p>
+{%- else %}
+<p class="lifebar-scale" aria-hidden="true"><span>{{ c0 }}</span><span>{{ c1 }}</span></p>
+{%- endif %}
+{%- endif %}
+{%- endmacro %}
+
+{#- THE LIFE CHART: the person page's main object.
+
+    "when we do the timeline i want it large and clickable (so you can see the
+    different birth/death etc events)" and "just generally ugly --> i want to
+    be able to click+hover and i want it to fit nicely on the page".
+
+    It was a 9px strip with its events packed into four lanes as anonymous
+    3px ticks, nameable only by hovering one, and reachable only by a mouse
+    (the whole strip was role="img", so every link in it was hidden from a
+    keyboard and a screen reader alike). Small, unlabelled and unclickable.
+
+    NOT A SECOND IMPLEMENTATION. This is composed of the two pieces already
+    here: `lifebar` draws the attested span at the top, exactly as it draws a
+    member's row on the family page, and `year_axis` draws the scale, exactly
+    as it does under a family. What this adds is a ROW PER EVENT.
+
+    ONE ROW PER EVENT, in the site's marginal-label setting -- the claim in the
+    margin, the years drawn beside it -- which is the shape the family
+    timeline, the offices and the lifetime bands all already use. That is what
+    makes it large, and it is what removes the legend: a row says "Dead by
+    1326" in words, so nothing has to be memorised and no colour has to be
+    looked up. The colour is reinforcement, never the message.
+
+    CLICK AND HOVER, with no JavaScript. The row IS the link -- a real anchor,
+    in the tab order, with a real accessible name -- so it works on a keyboard
+    and it works with scripting off, which the Cytoscape maps cannot. Hover
+    lifts the row and shows the exact years, which is the same behaviour
+    netcore.js gives a node, reached the way this page can afford.
+
+    EXTENT, NEVER A MOMENT. Every bar has width, a one-year attestation is held
+    at 3px rather than drawn as a point that would claim a day, and a bound
+    carries the caret that says "at or before". -#}
+
+
+{% macro life_chart(bands, span, marks=None, slug='', series=None) -%}
+{%- if span %}
+{%- set c0 = span[0] %}{% set c1 = span[1] %}{% set w = (c1 - c0) or 1 %}
+<div class="lifechart">
+  {#- THE ONE DRAWING ON THIS PAGE. Large, one line per year across the
+      record's own span, and every row below lights its own years on it.
+
+      "i think there should be a super large, quite in depth person timeline
+      with a line for each year, as I hover on different relationships eg.
+      wife of XX etc they should be colored" -- and, deciding the rest of the
+      layout, "that means each relationship doesnt need its own timeline".
+
+      One year, one line, every year drawn whether it holds anything or not:
+      that is what makes the gaps legible. A year holding entries is inked in
+      proportion to how many; an empty year is a hairline. The strip is not in
+      the tab order and carries no links -- each line is 2px where WCAG wants
+      24, and the ROWS are the clickable things. -#}
+  {#- The one timeline is the timebar in the page's pinned header;
+      this chart draws only the event sections that light it. -#}
+  {%- set groups = (marks.groups if marks else []) %}
+  {%- if groups | length > 1 %}
+  <nav class="lifesec-index" aria-label="Sections of this chart">
+    {%- for g in groups %}<a href="#lifesec-{{ g.kind }}">{{ g.title }} <span class="n">{{ g.n }}</span></a>{% endfor %}
+  </nav>
+  {%- endif %}
+  {%- if groups %}
+  {#- ONE SECTION PER KIND OF FACT, on ONE shared scale.
+
+      "you organise these by: marriages, kids, relations, death etc -- each is
+      a section, laid out through time with a little timeline."
+
+      What stood here was every mark in one list sorted by year, so a marriage,
+      a justiciarship, a death bound and four fatherhoods interleaved. Each row
+      was true and the run was unreadable as a life.
+
+      THE SCALE IS SHARED, DELIBERATELY. Giving each section an axis of its own
+      would let a marriage spanning ten years and an earldom spanning two
+      hundred draw the same width, which is the one comparison this page exists
+      to make. So the sections stack on the corpus scale drawn once at the
+      foot, and each heading names its own span in words for a reader who does
+      not want to read it off the axis.
+
+      SIX ROWS OPEN PER SECTION, the rest behind the site's one fold. A record
+      can hold a hundred and fifty-two: capping instead of folding would drop
+      readings, and "a cap is a silent truncation" is a rule this project has
+      already paid for once. Everything is drawn; only the first six of each
+      are open. -#}
+  {%- for g in groups %}
+  <section class="lifesec lifesec-{{ g.kind }}" id="lifesec-{{ g.kind }}">
+    {#- The caveat rides on the heading rather than under the rows. Six visible
+        notes down one page is the clutter the owner asked to be rid of --
+        "not have 10 fonts with different sizes + weird highlights, be pretty
+        compact" -- and the blanket one ("Years attested, not a lifespan") is
+        already on the page under the bar. -#}
+    <h3 class="sec-h" title="{{ g.note }}">{{ g.title }}
+      {#- "to", never an en dash: the site writes one range one way, and
+          test_no_dashes holds every served page to it. -#}
+      {#- Both numbers, because they are different facts and one alone misleads:
+          how many PEOPLE the section names, and how many ENTRIES stand behind
+          them. Four marriages resting on four entries and four resting on
+          ninety are not the same record. -#}
+      <span class="muted lifesec-span">{{ g.y0 }}{% if g.y1 != g.y0 %} to {{ g.y1 }}{% endif %}, {{ g.n }} named{% if g.entries %}, {{ "{:,}".format(g.entries) }} {{ 'entry' if g.entries == 1 else 'entries' }}{% endif %}</span></h3>
+    {#- NO FILTER. "we don't need a filter for the offices too btw!" -- and
+        with the offices no longer sectioned here (the page has its own
+        "Offices held"), there is nothing left long enough to want one. The
+        four sections are the kin, and a person's kin is a list you read. -#}
+    {#- ONE LIST, ALWAYS IN DATE ORDER, with the thinly-attested rows marked.
+        A <details class="fold"> holding the tail would append a block at the end when it
+        opened; these rows stay where they belong and simply appear.
+
+        THEY ARE ALL HERE WITH SCRIPTING OFF. site.js hides the weak ones and
+        adds the button; without it the section is complete and in order, which
+        is the honest failure mode -- "always expanded" is the other half of
+        what the owner offered, and it is what a reader with no script gets. -#}
+    <ul class="lifechart-marks" data-lifesec-rows{% if g.weak %} data-weak="{{ g.weak }}"{% endif %}>
+      {%- for m in g.marks %}{{ life_row(m, c0, w, bands) }}{% endfor %}
+    </ul>
+  </section>
+  {%- endfor %}
+  {%- endif %}
+  {#- NO SEPARATE AXIS. It rendered as "1200130014001500" -- absolutely
+      positioned labels with no positioned parent, stacking at x=0 -- and
+      even laid out correctly it is now redundant: the strip above IS the
+      years, it is sticky, and hovering it reads the year out in words. A
+      second scale under it is the remains of the drawing it replaced. -#}
+  {#- Named, not guessed: a reader who has jumped to a year is told which. Empty
+      until they do, and it holds its line so nothing below it moves. -#}
+  <p class="timeline-cursor" data-timeline-cursor aria-live="polite"></p>
+</div>
+{#- A PERSON HAS TWO PARENTS. "but also fyi parent events are also different?
+    like you can't have 10 parents haha" -- eight "child of" rows stood in one
+    band on /person/john-de-mowbray, one of them OCR damage ("Boger" for
+    Roger) and one a bare forename repeating another. Eight fathers is not
+    eight facts about a man; it is the receipt for the warning at the top of
+    the page, so it is said as that and it links to it. -#}
+{%- if marks and marks.parents and marks.parents > 2 %}
+<p class="note lifetimes-note">{{ marks.parents }} different parents named.
+  <a href="#split-h">A person has two, so this record still holds several men</a>; every entry stays in the list below, so the whole list stays reachable.</p>
+{%- endif %}
+{#- WHAT THE CHART CANNOT DRAW. This section replaced the kin list rather than
+    sitting beside it -- the list named every relationship the chart already
+    names and links, and one fact is printed once. So the two things the list
+    held that a drawing cannot are kept here: a relationship the rolls never
+    date, which has no place on an axis, and the count of any past the cap. -#}
+{%- if marks and (marks.undated or marks.more) %}
+<p class="muted lifechart-note">
+  {%- if marks.undated %}Undated, so not drawn:</p>
+<ul class="lifechart-undated rel-list">
+  {%- for r in marks.undated %}
+  {#- The clause spellings the fold gathered ride along here too: an undated
+      relative is still one relative, and the reading the rolls carry is not
+      thrown away to say so. -#}
+  <li>{{ r.role }} of {% if r.slug %}<a class="link-quiet" href="/person/{{ r.slug }}">{{ r.related_name }}</a>{% else %}<a class="link-quiet" href="{{ r.search }}" title="No profile yet, search this name">{{ r.related_name }}</a>{% endif %}{% if r.alt_spellings %} <span class="n">also spelled {{ r.alt_spellings | join(', ') }}</span>{% endif %} {{ rel_source(r) }}</li>
+  {%- endfor %}
+</ul>
+<p class="muted lifechart-note">
+  {%- if marks.undated | length > 8 %}, and {{ marks.undated | length - 8 }} more{% endif %}.{% endif %}
+  {%- if marks.more %} {{ marks.more }} further relative{{ '' if marks.more == 1 else 's' }} and office{{ '' if marks.more == 1 else 's' }} are not drawn.{% endif %}
+  Read out of the entry wording; verify before relying on them.
+  <a href="#flag-h-person">Report a problem →</a></p>
+{%- endif %}
+{%- endif %}
+{%- endmacro %}
+
+
+{#- ONE EVENT, as a row. Factored out so the ten that are open and the
+    remainder behind the fold cannot drift into two different rows. -#}
+{% macro life_row(m, c0, w, bands=None) -%}
+    {%- set years = m.y0 ~ (' to ' ~ m.y1 if m.y1 != m.y0 else '') %}
+    {#- WHICH LIFE THIS BELONGS TO. A record of seven men lists ten wives; the
+        owner asked for "navigating marriage, children repeats" to be intuitive.
+        Each dated row names the life whose years it falls in (the band with
+        the most overlap; on a cut year, the later man, since the cut is where
+        the next life starts) and links to that life's card above. -#}
+    {%- set ns = namespace(best=0, life=0) %}
+    {%- if bands and bands | length > 1 and m.kind != 'bound' %}
+    {%- for b in bands %}
+    {%- set ov = ([m.y1 | int, b.y1 | int] | min) - ([m.y0 | int, b.y0 | int] | max) %}
+    {%- if ov >= ns.best %}{% set ns.best = ov %}{% set ns.life = loop.index %}{% endif %}
+    {%- endfor %}
+    {%- endif %}
+    <li{% if m.weak %} class="is-weak"{% endif %}{% if ns.life %} data-life="{{ ns.life }}"{% endif %}>
+      {#- NO TRACK OF ITS OWN. "i think there should be a super large, quite
+          in depth person timeline with a line for each year, as I hover on
+          different relationships eg. wife of XX etc they should be colored",
+          and then plainly: "that means each relationship doesnt need its own
+          timeline".
+
+          Fifty-five rows each carrying a 1px bar on its own miniature axis is
+          fifty-five drawings of one scale, and it read as a mess because it
+          WAS one. There is one drawing on this page now -- the big year strip
+          above -- and a row's job is to say what it is, when, and to light its
+          own years up there on hover and on focus. The years are on the row,
+          so nothing is lost by not drawing them twice. -#}
+      {#- The kind stays ON the row, as data rather than as a colour. What the
+          owner objected to was the palette ("i don't like the weird red death
+          thing"), not the distinction: a death, a marriage and an office are
+          different facts, they are named in words on the row, and keeping the
+          kind machine-readable is what lets a check confirm they are still
+          told apart without anyone having to learn five colours. -#}
+      <a class="lifemark-row" data-kind="{{ m.kind }}" data-year="{{ m.y0 }}"{% if m.y1 != m.y0 %} data-year-to="{{ m.y1 }}"{% endif %}
+         {#- The years this relationship is ACTUALLY attested in, as against the
+             span between its first and last: two different facts, drawn at two
+             weights. -#}
+         {%- if m.rel and m.rel.entries %} data-entry-years="{{ m.rel.entries | map(attribute='entry_date') | select | join(',') }}"{% endif %}{% if m.href %} href="{{ m.href }}"{% endif %}
+         title="{{ m.label }}, attested {{ years }}{% if m.kind == 'bound' %}. An upper bound: the rolls record this only after it happened{% endif %}.">
+        <span class="lifemark-when">{{ m.label }}
+          {%- if m.rel and m.rel.alt_spellings %} <span class="muted kin-alt">(also spelled {{ m.rel.alt_spellings | join(', ') }})</span>{% endif %}
+          {%- if m.rel and m.rel.uncertain %} <span class="badge badge-uncertain" title="The clause says “his son” or “the said”, so who it means was read from the sentence around it.">uncertain reading</span>{% endif %}</span>
+        {#- A bound names its own date in words ("Dead by 1326"), so the column
+            that carries the years for every other row would print it twice on
+            that one. -#}
+        <span class="lifemark-years">{% if m.kind != 'bound' %}{{ years }}{% endif %}</span>
+      </a>
+      {%- if ns.life %}<a class="life-ref" href="#life-{{ ns.life }}" title="Opens the card for the life these years fall in.">life {{ ns.life }}</a>{% endif %}
+      {#- The entries attesting it, OUTSIDE the anchor: a disclosure inside a
+          link is not legal markup, and the row's own link goes to the person.
+          This is the evidence the kin list carried, kept with the claim it
+          supports rather than lost with the list. -#}
+      {#- EVERY CLAUSE SPELLING THE FOLD GATHERED, kept as a spelling. Two
+          clauses that spell one woman differently are one woman, and the
+          reading the rolls actually carry is not thrown away to say so -- it
+          rides beside her name, as it did on the kin list this chart
+          replaced. It was dropped when the chart moved onto this page
+          (2026-09-17) and caught by
+          test_one_woman_is_not_two_because_two_clauses_spell_her_differently. -#}
+      {%- if m.rel and m.rel.alt_spellings %} <span class="n">also spelled {{ m.rel.alt_spellings | join(', ') }}</span>{% endif %}
+      {%- if m.rel and m.rel.uncertain %} <span class="badge badge-uncertain">uncertain reading</span>{% endif %}
+      {#- The entries attesting it, OUTSIDE the anchor: a disclosure inside a
+          link is not legal markup, and the row's own link goes to the person.
+          This is the evidence the kin list carried, kept with the claim it
+          supports rather than lost with the list. -#}
+      {%- if m.rel %}<span class="lifemark-src">{{ rel_source(m.rel) }}</span>{% endif %}
+    </li>
+{%- endmacro %}
+
+{#- THE LIVES ONE RECORD CAN HOLD, set beside each other.
+
+    A pooled record used to be one thing with a warning on it: the entries span
+    258 years, so this is several men. True, and no help: it tells a reader the
+    record is wrong without showing which men are in it.
+
+    The rolls state what cuts it. They bury a man ("Isabel, late the wife of
+    Hugh le Despenser", 1296) and they name a man of that name alive with a
+    wife ("Hugh le Despenser and Eleanor his wife", 1314). A man attested dead
+    is not married eighteen years later, so that pair is two men.
+
+    ONE BAR, drawn once, over the dated roster the offices and the holders
+    already use. The owner asked for the bar back -- "why did we get rid of the
+    lifetime bar thing? i liked that. that was good" -- and said in the same
+    breath what the four earlier objections were actually about: "just not the
+    other couple times we gave the same thing". The complaint was never the
+    drawing, it was the same years drawn three and four times over. So the span
+    is pictured HERE and nowhere else on the page; what else used to draw it is
+    listed at the head of dim_person.html.
+
+    Under the bar the rows, and a row has two lines: the CLAIM (the anchor, and
+    how sure it is) and the apparatus (who, from what entry, how many). What a
+    band LACKS is as much of the display as what it has: one band is anchored
+    at both ends and names a wife and a father, the next names nobody, and the
+    blank space on that row is the display. Nothing prints an absence in words.
+
+    Every fact is a link to the entry or the person it was read from, and the
+    date is an UPPER bound in every case: a death reaches the rolls only after
+    it happened. -#}
+{% macro lifetimes(lives, slug, span=None, marks=None, series=None) -%}
+{#- The lives first: one card per life the record can hold, each opening only
+    its own years. Then the dated facts, as rows on the same scale. -#}
+{{ life_cards(lives, slug) }}
+{{ life_chart(lives.bands, span, marks, slug, series) }}
+{%- endmacro %}
+
+{% macro life_cards(lives, slug) -%}
+{#- THE LIVES, AS CARDS. One card per life the record can hold, in the same
+    language as the connections tree: the years as the heading, the bound as
+    the claim (linking the entry that states it), one line of fact. The old
+    run-on apparatus -- "Lord of Lydel · Grant at Westminster · 688 entries ·
+    6 parents named · 3 more offices" -- is what the owner called super ugly,
+    messy, wordy; the citation now rides ON "Dead by", the office and count
+    each get their own quiet line, and the parents warning appears only where
+    it is evidence. -#}
+<ul class="roster lifetime-bands tree-cards">
+  {%- for b in lives.bands %}
+  {%- set _bound = ('Dead by ' ~ b.death[:4]) if b.death
+       else (('Widowed by ' ~ b.widowed[:4]) if b.widowed
+       else (('Heir named ' ~ b.heir[:4]) if b.heir else '')) %}
+  {#- Two bands can end on the same YEAR: Thomas Wake's record buries one
+      man on 17 June 1349 and another on 20 June -- the plague summer. Both
+      bounds are readings and both stay; the later one carries its full date
+      so the page does not read as a stutter. -#}
+  {%- set _prev = loop.previtem if not loop.first else None %}
+  {%- if _bound and b.death and _prev and _prev.death and _prev.death[:4] == b.death[:4] %}
+  {%- set _bound = 'Dead by ' ~ b.death[:10] %}{% endif %}
+  {%- set _src = b.death_entry if b.death else (b.widowed_entry if b.widowed else b.heir_entry) %}
+  <li class="tcard band-card" id="life-{{ loop.index }}">
+    {%- if lives.bands | length > 1 %}<span class="tcard-word">life {{ loop.index }} of {{ lives.bands | length }}</span>{% endif %}
+    <span class="band-years">{{ b.y0 }}{% if b.y1 != b.y0 %} to {{ b.y1 }}{% endif %}</span>
+    {%- if _bound %}
+    <span class="band-bound">
+      {%- if _src %}<a href="/entry/{{ _src['slug'] }}"
+        title="{% if b.widow %}“{{ b.widow }}”, his widow, in this entry. {% elif b.widowed_by %}Called the widow of “{{ b.widowed_by }}” here: she is alive and he is not. {% elif b.heir_who %}“{{ b.heir_who }}”, the heir, in this entry. {% endif %}An upper bound: the rolls record this only after it happened. Opens the entry."><span>{{ _bound }}</span></a>
+      {%- else %}<span title="An upper bound: the rolls record this only after it happened."><span>{{ _bound }}</span></span>{% endif %}
+      <span class="badge badge-{{ b.certainty }}" title="{{ LIFE_HELP[b.certainty] }}">years: {{ b.certainty }}</span></span>
+    {%- else %}<span class="band-bound"><span class="badge badge-{{ b.certainty }}" title="{{ LIFE_HELP[b.certainty] }}">years: {{ b.certainty }}</span></span>{% endif %}
+    {%- if b.widow %}<span class="band-who n">widow {{ b.widow }}</span>{% elif b.widowed_by %}<span class="band-who n">widowed by {{ b.widowed_by }}</span>{% elif b.heir_who %}<span class="band-who n">heir {{ b.heir_who }}</span>{% endif %}
+    {%- for o in b.offices[:1] %}
+    <a class="tcard-word" href="/office/{{ o.office_slug }}">{{ o.name | sentence_case }}</a>
+    {%- endfor %}
+    {{ life_count(b.n, '/person/' ~ slug ~ '?date_from=' ~ b.date_from ~ '&date_to=' ~ b.date_to, b.after) }}
+    {%- set rest = b.offices[1:] %}
+    {%- if (b.parents | length > 2) or rest %}
+    <span class="band-note">
+      {%- if b.parents | length > 2 %}<a href="#split-h" class="link-quiet"
+        title="A person has two parents. More than two inside one band is evidence it still holds several men.">{{ b.parents | length }} parents named</a>{% endif %}
+      {%- if (b.parents | length > 2) and rest %}, {% endif %}
+      {%- if rest %}<details class="rel-src"><summary>{{ rest | length }} more office{{ '' if rest | length == 1 else 's' }}</summary>
+        <ul class="mini-list">
+        {%- for o in rest %}<li><a class="link-quiet" href="/office/{{ o.office_slug }}">{{ o.name | sentence_case }}</a> <span class="muted">{{ roster_count(o.n) }}</span></li>{% endfor %}
+        </ul></details>{% endif %}</span>
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ul>
+{%- if lives.bands | length > 1 %}
+<p class="note lifetimes-note">Our reconstruction, by the deaths the rolls state and the offices held:
+  apparatus, not biography. Where the record is truly one name for several men, this is the cut;
+  every entry stays in the list below, so the whole list stays reachable.</p>
+{%- endif %}
+{%- endmacro %}
+
+{#- RELIGIOUS HOUSES AT A PLACE. Lifted out of dim_place.html so the place page
+    renders them through one shared component. `help` is the project's
+    three-word confidence vocabulary; each row carries its confidence, its
+    mentions and years, an entry it was read from, and the county-history source
+    where one covers it. A proposal read from the rolls, never an applied
+    register - the same honesty the rest of the site keeps. -#}
+{% macro house_row(h, help) -%}
+<li><strong>{{ h.name }}</strong>
+  {%- if h.alt_spellings %} <span class="muted note">(also spelled {{ h.alt_spellings[:6] | join(', ') }}{% if h.alt_spellings | length > 6 %}, and {{ h.alt_spellings | length - 6 }} more{% endif %})</span>{% endif %}
+  {%- if h.kind_shown or h.order %}<br><span class="muted">{{ h.kind_shown }}{% if h.kind_shown and h.order %}, {% endif %}{{ h.order }}</span>{% endif %}
+  {{ confidence_badge(h.confidence, help, 'house') }}
+  <span class="muted">{{ "{:,}".format(h.mentions) }} {{ 'time' if h.mentions == 1 else 'times' }}{% if h.first_year and h.last_year %}, {{ h.first_year }}{% if h.last_year != h.first_year %} to {{ h.last_year }}{% endif %}{% endif %}</span>
+  {%- if h.examples %},
+  <a class="link-quiet" href="/entry/{{ h.examples[0] }}" title="One of the entries this house was read from">{{ 'read the entry' if h.entries == 1 else 'read an entry' }}</a>
+  {%- endif %}
+  {%- if h.order_source == 'vch' %}<br><span class="muted note">Its order is the county history's word; the rolls themselves do not state one.</span>{% endif %}
+  {%- if h.source %}<br><a class="link-quiet note" href="{{ h.source.url }}" rel="nofollow noopener" target="_blank">{{ h.source.volume }}{% if h.source.name and h.source.name != h.name %} ({{ h.source.name }}){% endif %} →</a>{% endif %}</li>
+{%- endmacro %}
+
+{% macro house_list(rows, help) -%}
+<ul class="mini-list">
+  {% for h in rows[:6] %}{{ house_row(h, help) }}{% endfor %}
+</ul>
+{%- if rows | length > 6 %}
+<details class="note">
+  <summary class="muted">{{ rows | length - 6 }} more houses</summary>
+  <ul class="mini-list">
+    {% for h in rows[6:] %}{{ house_row(h, help) }}{% endfor %}
+  </ul>
+</details>
+{%- endif %}
+{%- endmacro %}
+
+{#- THE ENTRY LIST: the sort header, the year-margin rows, the pager. One shape
+    for every entity page that lists its entries (person, place, family, county,
+    king, office, volume), defined once. `count_caption` is the page's own
+    wording for the total; `link_qs` carries the record onto each entry link
+    (person=slug / place=slug); `show_apps` draws the appellation tags the
+    person page adds. Any page with a paged entries dict calls this. -#}
+{% macro ms_entry_list(entries, here, base_q, sort, count_caption, link_qs='', show_apps=false) -%}
+{#- THE ENTRY LIST, one shape on every page (DESIGN-RULES §5.3): the year in
+    the margin column, the reading in the text column, one hairline between
+    rows. Every row carries its year as data so the timebar can index it. -#}
+<div class="list-head">
+  <span class="list-count"><b>{{ "{:,}".format(entries.total) }}</b> {{ count_caption }}</span>
+  <span class="list-sort">sort
+    <a href="?{{ base_q }}sort=year" class="{{ 'on' if sort == 'year' }}">earliest first</a>
+    <a href="?{{ base_q }}sort=year-desc" class="{{ 'on' if sort == 'year-desc' }}">latest first</a>
+    <a href="?{{ base_q }}sort=length" class="{{ 'on' if sort == 'length' }}">longest</a>
+  </span>
+</div>
+{#- THIS LIST'S OWN ADDRESS, the page of it the reader is looking at. A long
+    record runs to fifty pages of entries, and the page is the thing a reader
+    loses: the desk's trail gets them back to the person, and this gets them
+    back to page 37 of that person's entries. Built from what the pager below
+    already builds from, so the two cannot point at different pages. -#}
+{%- set _lurl = here ~ '?' ~ base_q ~ 'sort=' ~ sort
+     ~ (('&page=' ~ entries.page) if entries.page > 1 else '') -%}
+<ol class="results" id="entries">
+  {% for e in entries.entries %}
+  {#- `r<n>`, n the position its link carries: the cursor's way back lands here. -#}
+  <li class="result" data-year="{{ e.year or 0 }}" id="r{{ entries.offset + loop.index }}">
+    <div class="result-margin"><span class="yr">{{ e.year or "Undated" }}</span></div>
+    <div class="result-body snippet"><a href="/entry/{{ e.slug }}?{% if link_qs %}{{ link_qs }}&amp;{% endif %}in={{ _lurl | urlencode }}&amp;n={{ entries.offset + loop.index }}&amp;of={{ entries.total }}">{{ e.snippet | fold_pf(e.slug) }}…</a></div>
+    {% if show_apps and e.apps %}<div class="badges">{% for a in e.apps %}<span class="label">{{ a }}</span>{% endfor %}</div>{% endif %}
+  </li>
+  {% else %}
+  <li class="result"><div class="result-body"><p class="note">No entries in this reading. <a href="{{ here }}">Return to the whole record.</a></p></div></li>
+  {% endfor %}
+</ol>
+{% if entries.pages > 1 %}
+{#- The default order goes unsaid, as on tag.html: sort is a view parameter. -#}
+{{ page_nav(entries.page, entries.pages, '?' ~ base_q ~ (('sort=' ~ sort ~ '&') if sort != 'year' else '') ~ 'page=', label='Pages of entries') }}
+{% endif %}
+{%- endmacro %}
+
+{# ONE PERSON'S PAGES, as tabs: profile, entries, connections, the printed
+   index. Every person sub-page carries the same row, and the marked one says
+   which you are on; a search link sits at the end where a page has one. #}
+{#- A TAB CARRIES ITS COUNT where the page knows it. Baseball-Reference and
+    Discogs both do this and it is the cheapest possible answer to "is there
+    anything behind this door": the entries count is already measured for the
+    list, so it costs nothing. The other three are not counted here rather
+    than counted with two more queries on the site's hottest template. -#}
+{% macro person_subnav(slug, here, search_href='', entries=None) -%}
+<nav class="tabs" aria-label="This person's pages">
+  {%- for key, label, path in (('profile', 'Profile', ''), ('entries', 'Entries', '/entries'),
+                               ('connections', 'Connections', '/connections'), ('index', 'Printed index', '/index')) %}
+  {%- set n = entries if (key == 'entries' and entries) else none %}
+  {% if here == key %}<span aria-current="page">{{ label }}{% if n %} <span class="n">{{ "{:,}".format(n) }}</span>{% endif %}</span>{% else %}<a href="/person/{{ slug }}{{ path }}">{{ label }}{% if n %} <span class="n">{{ "{:,}".format(n) }}</span>{% endif %}</a>{% endif %}
+  {%- endfor %}
+  {% if search_href %}<a class="tabs-aside" href="{{ search_href }}">Search these entries</a>{% endif %}
+</nav>
+{%- endmacro %}
+
+{# WHERE AM I, said one way on every page (DESIGN-RULES R-49, generalised):
+   the crumbs above the title name the family the page belongs to and the
+   page itself; the tabs under the summary name its siblings. The families
+   are defined here once, so no page invents a route of its own. #}
+{% macro crumbs(items) -%}
+<nav class="crumbs" aria-label="Where this page is">
+  {%- for label, href in items %}{% if not loop.last %}<a href="{{ href }}">{{ label }}</a> › {% else %}<span aria-current="page">{{ label }}</span>{% endif %}{% endfor %}
+</nav>
+{%- endmacro %}
+
+{# WHERE THE READER IS IN THE LIST THEY CAME FROM (DESIGN-RULES R-49).
+   A second wayfinding line, and the only one that is about the reader rather
+   than the archive: the crumbs above it say where the RECORD sits, this says
+   where the READER is. It renders only for a record opened from a result set,
+   so a record reached by permalink, crumb or footnote looks as it always did.
+
+   It is not a "back to" link inventing a route. The destination is a search
+   the reader themselves ran, and the wording is one wording, in one slot, on
+   every page that can carry it. Previous and Next are worded exactly as the
+   pager words them, because a reader reads them as the same control.
+
+   `rel=canonical` is untouched (seo.canonical_url keeps only `page`), so the
+   address a footnote cites is still the bare permalink. -#}
+{% macro result_cursor(cursor) -%}
+{% if cursor %}
+<nav class="result-cursor" aria-label="Your place in the list you came from">
+  <span class="rc-place">Result {{ "{:,}".format(cursor.n) }}{% if cursor.of %} of {{ "{:,}".format(cursor.of) }}{% endif %} in {{ cursor.label }}</span>
+  {#- Previous and Next appear only where a position in this kind of list can
+      be resolved to a record, which today means a search. The way back is
+      offered on every list, because the page of a fifty-page list is what a
+      reader actually loses. web.searchlib._CURSOR_LISTS is where that is
+      decided, and says why. -#}
+  {% if cursor.prev_url %}<a href="{{ cursor.prev_url }}" rel="prev" data-rc="prev">← Previous</a>{% endif %}
+  <a href="{{ cursor.back_url }}">{{ cursor.back }}</a>
+  {% if cursor.next_url %}<a href="{{ cursor.next_url }}" rel="next" data-rc="next">Next →</a>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% macro family_tabs(family, here, q='') -%}
+{%- set fams = {
+  'people':  [('people', 'People', '/people'), ('families', 'Families', '/families'), ('titles', 'Titles and offices', '/titles'), ('connections', 'Connections', '/people/connections')],
+  'places':  [('places', 'Places', '/places'), ('counties', 'Counties', '/counties'), ('map', 'The map', '/map'), ('network', 'The network', '/network'), ('itinerary', 'The itinerary', '/itinerary')],
+  'records': [('browse', 'Browse', '/browse'), ('kings', 'Reigns', '/kings'), ('document-types', 'Document types', '/document-types'), ('coverage', 'Coverage', '/coverage')],
+  'search':  [('search', 'Results', '/search'), ('viz', 'Charts', '/viz'), ('topic', 'Topic', '/topic')],
+} -%}
+<nav class="tabs" aria-label="{{ family | capitalize }} pages">
+  {%- for key, label, href in fams[family] %}
+  {% if key == here %}<span aria-current="page">{{ label }}</span>{% else %}<a href="{{ href }}{{ ('?' ~ q) if q and family == 'search' else '' }}">{{ label }}</a>{% endif %}
+  {%- endfor %}
+</nav>
+{%- endmacro %}
+
+{# ── THE CLUSTER RAIL ─────────────────────────────────────────────────────
+   Replaces the drag timebar on the person and family pages.
+
+   Decades and reigns were both offered and both turned down, correctly: "a
+   decade doesn't say anything about how we group events", and Edward III is
+   fifty years wide. So the entries make their own buckets -- split where the
+   years gap and where the subject mix shifts (web.analytics.year_clusters) --
+   and each bucket is one row.
+
+   SET AS A DATED LIST, which is this site's one shape for dated things
+   (`roster_row`, DESIGN-RULES §5.3): the span hangs in the margin, the
+   sentence sits beside it. The strip between them is drawn on the SHARED span
+   of the whole record, so a cluster of one year in 1502 is one tick at the far
+   right and the 140-year gap before it is literal empty space. That drawing
+   is the argument the "142 years... nothing for 140 years" paragraph was
+   making in prose, and it replaces it.
+
+   THE ROW IS THE TARGET, at full height, and it filters the list below.
+   Ticks are ink, not controls: one per year with anything in it, height by
+   count. They were click targets once, 1.5px wide where WCAG asks 24. #}
+{% macro cluster_rail(clusters, here, span=None, date_from='', date_to='',
+                      hidden=None, label='these entries') -%}
+{%- if clusters %}
+{%- set c0 = (span[0] if span else clusters[0].y0) %}
+{%- set c1 = (span[1] if span else clusters[-1].y1) %}
+{%- set w = (c1 - c0) or 1 %}
+{%- set peak = clusters | map(attribute='years') | map('map', attribute='n') | map('max') | max %}
+{%- set base = here ~ '?' ~ ((hidden or []) | map('join', '=') | join('&amp;')) ~ ('&amp;' if hidden else '') %}
+<nav class="rail" aria-label="Narrow {{ label }} to one cluster of years">
+  {#- A one-year record printed "1319" at both ends of its own axis. -#}
+  <p class="rail-scale" aria-hidden="true"><span>{{ c0 }}</span>{% if c1 != c0 %}<span>{{ c1 }}</span>{% endif %}</p>
+  <ol class="rail-list">
+  {%- for k in clusters %}
+  {%- set on = (date_from | string)[:4] == (k.y0 | string) and (date_to | string)[:4] == (k.y1 | string) %}
+    <li>
+      <a class="rail-row{{ ' on' if on }}"
+         href="{{ base }}{% if not on %}date_from={{ k.y0 }}&amp;date_to={{ k.y1 }}{% endif %}"
+         {% if on %}aria-current="true"{% endif %}>
+        <span class="rail-when">{{ k.y0 }}{% if k.y1 != k.y0 %} to {{ k.y1 }}{% endif %}</span>
+        <span class="rail-track" aria-hidden="true">
+        {%- for y in k.years %}
+          <span class="rail-tick" style="left:{{ '%.3f' | format((y.key - c0) * 100.0 / w) }}%;height:{{ '%.0f' | format(28 + 72 * ((y.n / peak) ** 0.5)) }}%"></span>
+        {%- endfor %}
+        </span>
+        <span class="rail-n">{{ "{:,}".format(k.n) }}</span>
+        <span class="rail-what">{{ k.label }}</span>
+      </a>
+    </li>
+  {%- endfor %}
+  </ol>
+  {%- if date_from or date_to %}
+  <p class="rail-foot"><a class="link-quiet" href="{{ here }}">Whole record</a></p>
+  {%- endif %}
+</nav>
+{%- endif %}
+{%- endmacro %}
+
+{# The secondary cut, and it is never a second axis: "time is the rail,
+   subject is a filter row beneath it". One chip per act type, biggest first,
+   `other` last because "unclassified 22" is not a thing anyone filters to
+   first. #}
+{% macro subject_filter(subjects, here, active='', keep='', limit=8, total=0) -%}
+{#- A FILTER FOR A LIST THAT NEEDS ONE. Robert Blundi has two entries and was
+    offered "Latin act 1 · Administrative note 1" -- which is the two rows
+    below it, retyped as controls, and the same fault as three sort options for
+    two rows. Shown from ten entries up, or when a filter is already on and a
+    reader has to be able to take it off. -#}
+{%- if subjects | length > 1 and (total >= 10 or active) %}
+<p class="subject-row">
+  <span class="subject-lab">Kind of act</span>
+  {%- for code, n in subjects[:limit] %}
+  <a class="chip{{ ' on' if active == code }}"
+     href="{{ here }}?{{ keep }}{% if active == code %}type={% else %}type={{ code | urlencode }}{% endif %}"
+     {% if active == code %}aria-current="true"{% endif %}>{{ type_label(code) }} <span class="n">{{ "{:,}".format(n) }}</span></a>
+  {%- endfor %}
+  {%- if active %} <a class="link-quiet" href="{{ here }}?{{ keep }}">every kind</a>{% endif %}
+</p>
+{%- endif %}
+{%- endmacro %}
+
+{# ONE CHIP, NOT A PARAGRAPH. Companies House puts its disclaimer in the
+   furniture and Reasonator puts doubt on the statement; between them sits the
+   doubt that is about the ENTITY, and it gets one chip beside the h1 that
+   opens its own reason. The span-and-gap sentences are that reason text --
+   they were body copy above every entry on the page. Uses the existing
+   --evidence-uncertain pair, which is already contrast-checked. #}
+{% macro flag_chip(summary, reasons) -%}
+<details class="flag-chip">
+  <summary><span aria-hidden="true">⚑</span> {{ summary }}</summary>
+  <div class="flag-why">{{ reasons }}</div>
+</details>
+{%- endmacro %}
+
+{# A COLUMN HEAD THAT SORTS, and says which way it is sorting. The state is in
+   the URL (`?sort=place&dir=desc`) so it works with scripting off and a sorted
+   view can be shared; the arrow means the state is never invisible. #}
+{% macro sort_head(col, label, first_dir, state, here, keep='') -%}
+{%- set active = state[0] == col %}
+{%- set next_dir = ('desc' if (active and state[1] == 'asc') else ('asc' if active else first_dir)) %}
+<a class="sortable{{ ' on' if active }}" href="{{ here }}?{{ keep }}sort={{ col }}&amp;dir={{ next_dir }}"
+   {% if active %}aria-sort="{{ 'ascending' if state[1] == 'asc' else 'descending' }}"{% endif %}>{{ label }}<span
+   class="sort-arrow" aria-hidden="true">{{ '↑' if (active and state[1] == 'asc') else ('↓' if active else '') }}</span></a>
+{%- endmacro %}
+
+{# ── THE ENTRY LIST, saying what happened ─────────────────────────────────
+   `entries` has no title field, so the row is composed: the year in the
+   margin, then the act, the place it was enrolled at, and the first clause of
+   the text. The link text used to be the word "Entry", which is a database
+   printing itself.
+
+   A SECOND READING OF ONE WRIT IS ONE ROW. Discogs's "2 versions": the row
+   carries a count that opens, and both readings keep their own permalinks
+   inside it. Never deleted -- fidelity to the rolls governs, and a
+   twice-scanned page is marked and collapsed at view time. #}
+{% macro entry_rows(entries, here, keep='', state=('year','asc'), caption='entries', columns=None, link_qs='') -%}
+{%- set _lurl = here ~ '?' ~ keep ~ 'sort=' ~ (state[0] ~ ('-desc' if state[1] == 'desc' else ''))
+     ~ (('&page=' ~ entries.page) if entries.page > 1 else '') -%}
+<div class="list-head">
+  <h2 class="list-count" id="entries-h"><b>{{ "{:,}".format(entries.total) }}</b> {{ caption }}</h2>
+  {%- if entries.total > 9 and columns %}
+  <p class="list-sort">Sort
+    {%- for col, lab, d in columns %} {{ sort_head(col, lab, d, state, here, keep) }}{% endfor %}
+  </p>
+  {%- endif %}
+</div>
+<ol class="entries" id="entries">
+  {% for e in entries.entries %}
+  {#- `r<n>`, n the position its link carries: the cursor's way back lands here.
+      After `data-year`: scripts/houserules.py reads `class="entry-row" data-year`. -#}
+  <li class="entry-row" data-year="{{ e.year or 0 }}" id="r{{ entries.offset + loop.index }}">
+    <span class="entry-when">{{ e.year or "Undated" }}</span>
+    <span class="entry-what">
+      {%- if e.type and e.type != 'other' %}<span class="entry-act">{{ type_label(e.type) }}</span>{% endif %}
+      {%- if e.place %}<span class="entry-place">{{ e.place }}</span>{% endif %}
+      <a class="entry-link" href="/entry/{{ e.slug }}?{% if link_qs %}{{ link_qs }}&amp;{% endif %}in={{ _lurl | urlencode }}&amp;n={{ entries.offset + loop.index }}&amp;of={{ entries.total }}">{{ e.text | fold_pf(e.slug) }}</a>
+      {%- if e.readings %}
+      <details class="readings">
+        <summary>{{ e.readings | length + 1 }} readings</summary>
+        <ul>
+          {#- NAME THE SCAN, not the slug. This printed
+              "close-ia_calendarofclo02grea-03138" and left a reader none the
+              wiser about why a writ appears twice. source_ref is the citation
+              the project already computes and it separates them exactly. -#}
+          <li><a href="/entry/{{ e.slug }}">{{ e.ref or e.slug }}</a> <span class="n">this one</span></li>
+          {%- for r in e.readings %}
+          <li><a href="/entry/{{ r.slug }}">{{ r.ref or r.slug }}</a></li>
+          {%- endfor %}
+        </ul>
+        <p class="note">The same writ read from more than one scan of the printed
+          calendars. Both are kept and both are citable.</p>
+      </details>
+      {%- endif %}
+      {%- if e.apps %}<span class="entry-apps">{% for a in e.apps %}{{ a }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+    </span>
+  </li>
+  {% else %}
+  <li class="entry-row"><span class="entry-what"><span class="note">No entries in this reading. <a href="{{ here }}">Return to the whole record.</a></span></span></li>
+  {% endfor %}
+</ol>
+{% if entries.pages > 1 %}
+{%- set _sort = state[0] ~ ('-desc' if state[1] == 'desc' else '') %}
+{{ page_nav(entries.page, entries.pages, '?' ~ keep ~ (('sort=' ~ _sort ~ '&') if _sort != 'year' else '') ~ 'page=', label='Pages of entries') }}
+{% endif %}
+{%- endmacro %}
+
+{# The generated summary sentence, on the Reasonator pattern: who this is, in
+   one sentence, assembled from data and nothing inferred. It replaces the
+   deck, the kin list at the top of the page and the "Held by several" box. #}
+{% macro summary_line(s, name) -%}
+<p class="summary">
+  {%- if s.title %}<a href="/titles">{{ s.title.label }}</a>{% if s.family %} of the <a href="/family/{{ s.family.key }}">{{ s.family.label }}</a> family{% endif %}, named
+  {%- elif s.family %}Of the <a href="/family/{{ s.family.key }}">{{ s.family.label }}</a> family, named
+  {%- else %}Named{% endif %}
+  in <b>{{ "{:,}".format(s.n_entries) }}</b> {{ 'entry' if s.n_entries == 1 else 'entries' }}
+  {%- if s.y0 %}{% if s.y1 and s.y1 != s.y0 %} between {{ s.y0 }} and {{ s.y1 }}{% else %} in {{ s.y0 }}{% endif %}{% endif %}
+  {%- if s.county %}, mostly enrolled in {{ s.county }}{% endif %}.
+  {%- for k in s.kin %} {{ k.phrase }}
+    {%- for p in k.people %} {% if p.href %}<a href="{{ p.href }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% if not loop.last %} and{% endif %}{% endfor %}.
+  {%- endfor %}
+</p>
+{%- endmacro %}
+
+
+{#- WHO SCANNED WHAT. "public-domain Internet Archive scans" was written into
+    /about and /cite by hand, and was true of 168 volumes and false of the
+    fifteen read from the University of Iowa Libraries' Patent Rolls project
+    (G. R. Boynton, 2003), whose site is dead and whose page PDFs survive in
+    the Wayback Machine. meta.scan_archives counts what the corpus actually
+    holds, so this names them and nothing has to be remembered. -#}
+{% macro scan_archives(names) -%}
+{%- if not names -%}the public archives
+{%- else -%}
+{%- for n in names %}{% if loop.last and not loop.first %} and {% elif not loop.first %}, {% endif %}{{ n }}{% endfor %}
+{%- endif -%}
+{%- endmacro %}
+
+{#- The one thing the Iowa project asks in return for its files. Its own
+    words: "These files are available for teaching and research. There should
+    be no charge for using them. All we ask is that you acknowledge our
+    project as you use them." Rendered wherever the sources are named, and
+    only when the corpus actually holds one of its volumes. -#}
+{% macro iowa_acknowledgement(names) -%}
+{%- if names and "University of Iowa" in names|join(" ") %}
+<p class="note">The volumes of Henry III, Edward I to III, Richard II, Henry IV
+to VI read here from the University of Iowa Libraries come from
+<a href="https://web.archive.org/web/2016/http://sdrc.lib.uiowa.edu/patentrolls/" rel="external">the
+Patent Rolls project</a> of G. R. Boynton (2003), which put the printed
+calendar online a page at a time and asked only to be acknowledged for it. The
+site itself is gone; what survives is the Internet Archive's 2016 capture of
+its page images, and every entry read from them links back to that.</p>
+{%- endif %}
+{%- endmacro %}

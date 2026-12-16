@@ -1,0 +1,2932 @@
+/* Reading the Rolls: the stylesheet.
+
+   One system, from docs/DESIGN-RULES.md (v3.1): paper and ink, one vermilion
+   for the rubric, one ink-blue for links, the three evidence hues; two type
+   families and seven sizes; a 4px spacing scale; one reading measure; hairline
+   rules, no cards, no shadows, no textures. The first half of this file is the
+   system and the page anatomy every template shares; the second half carries
+   the components that have behaviour (the timebar, the life chart, the tree,
+   search, the maps and charts), ported onto the same tokens.
+
+   No literal colour, size or spacing below the token block.
+
+   THIS FILE IS THE SOURCE. Edit it directly.
+
+   Until 13 September 2026 it was not: it was assembled by scratchpad/
+   assemble.py out of three hand-written CSS files plus a port of the style
+   blocks that used to sit inside the templates, read out of commit bbf861e.
+   scratchpad/ is a folder git ignores, so the source of the whole redesign
+   existed on exactly one Mac and in no backup, and the only instructions for
+   editing it were "do not touch site.css, edit one of three files you do not
+   have and re-run a script you also do not have".
+
+   The port was a one-off and it is finished. Its input was a frozen commit,
+   so re-running it could never pick up a change; what it produced is below,
+   byte for byte, verified identical before the build was retired. There is
+   now no build step and no generated stylesheet. One file, edited by hand,
+   held by the tests in web/tests/.
+
+   The comments the assembler carried through are kept: many of them record
+   the owner's own words for why a component exists, and they are the reason
+   the file is long. */
+
+/* ---- tokens ------------------------------------------------------------- */
+:root {
+  --paper:         #FCFBF8;
+  --paper-sunk:    #F4F0E7;
+  --ink:           #191512;
+  --ink-muted:     #6E645A;
+  --rule:          #E6E0D4;
+  --rule-strong:   #918470;
+  --accent:        #D12B1D;   /* vermilion: rubric, marks, the current state */
+  --link:          #2A4C9B;
+  --link-visited:  #96519A;
+  --highlight:     #F7E6B0;
+  --evidence-exact:      #1F7A46;  --evidence-exact-bg:     #E7F0E8;
+  --evidence-inferred:   #8A6100;  --evidence-inferred-bg:  #F7EFD9;
+  --evidence-uncertain:  #8A1C1C;  --evidence-uncertain-bg: #F8E7E4;
+  --font-text: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, "Times New Roman", serif;
+  --font-ui:   var(--font-text);          /* one family: the text face does the interface too */
+  /* FIVE steps, and each name is its own size. Until now --fs-16 and --fs-18
+     were BOTH 1.125rem and the file ended with `--fs-21: var(--fs-18)`, so
+     seven names carried five values and the type lint passed by counting
+     declarations rather than distinct sizes. 14px is the floor, not 13: R-14
+     supersedes the 12-13px metadata of DESIGN_DIRECTION, and --fs-14 is the
+     most-used size in this file (120 rules). */
+  --fs-14: 0.875rem;   /* metadata, dates, counts -- the R-14 floor */
+  --fs-16: 1rem;       /* interface, table cells, nav */
+  --fs-18: 1.125rem;   /* entry text and prose -- the reading size (R-23) */
+  --fs-26: 1.625rem;   /* section headings */
+  --fs-40: 2.5rem;     /* page title */
+  --lh-text: 1.62;   --lh-ui: 1.5;
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;  --s-6: 24px;
+  --s-8: 32px; --s-12: 48px; --s-16: 64px;   /* --s-24 and --s-36 retired: 1 use and 0 */
+  --w-text: 68ch; --w-margin: 16ch; --w-rail: 18rem; --w-page: 60rem; --gutter: var(--s-6);
+  /* --w-page IS THE PAGE, SO IT CANNOT BE IN ch.
+     It was 96ch, and `ch` resolves against the font of whatever element uses
+     it, so one token meant four widths: 961px on .header-inner and main > *
+     (the 18px serif), 747px on .footer-inner (14px UI font), and smaller
+     again on `table` (16px UI). Both are centred, so at 1280px the footer
+     started 107px to the right of the page above it -- measured on 10 of 10
+     pages, every one identical, and invisible at 390px where the container
+     is narrower than the viewport anyway.
+     60rem is 960px, the width the body font was already producing.
+     --w-text stays in ch on purpose: a reading measure SHOULD be counted in
+     characters of the font it is set in, which is the thing ch is for. */
+  --radius: 2px;
+  --motion: 150ms;
+  --pinned-h: 0px;   /* the sticky person head's height; site.js sets it */
+  --hang: var(--s-6);   /* how far a wrapped citation line hangs */
+  /* the drawn apparatus (timebar, life chart, family graph, coverage) */
+  --ink-line: var(--ink);          /* an entry, as a line */
+  --band: var(--paper-sunk);       /* the extent a record spans */
+  --window: var(--highlight);      /* the years a reader has chosen */;
+}
+@media (max-width: 40rem) { :root { --gutter: var(--s-4); } }
+
+/* ---- a dark appearance, drafted and not shipped -------------------------
+
+   A full dark token set was written during the September 2026 pass and then
+   deliberately stripped out of every build, so it has never rendered. It is
+   parked here, commented, because it was otherwise the last thing left in
+   the gitignored sources when they were retired, and a palette somebody sat
+   down and chose is worth more than the ten minutes it takes to retype.
+
+   It is NOT ready. Turning it on means checking, at minimum: the map
+   basemaps (Esri Light Gray Canvas is a light tile and would glare), the
+   Chart.js axis and grid colours, which are set in template scripts and not
+   from these tokens, the three evidence hues against their new backgrounds,
+   and every printed page, since print.css inherits from here. Do that work
+   before uncommenting, not after. `--accent-bright` was dropped from this
+   draft on 2026-09-22 with the light one: it was declared in both and
+   referenced by nothing (DESIGN-RULES §19). And --rule-strong here is
+   #6B6156, which wants measuring against #14120F before it ships, for the
+   same reason the light one did: it bounds a text input.
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14120F;  --paper-sunk: #1E1B17;  --ink: #F5F1E8;  --ink-muted: #B3A996;
+    --rule: #2C2822;   --rule-strong: #6B6156; --accent: #F0655A;
+    --link: #8FB0E8;   --link-visited: #C39AC6; --highlight: #4A3A10;
+    --evidence-exact: #5FBE85; --evidence-inferred: #DCA83C; --evidence-uncertain: #F0796B;
+    --evidence-exact-bg: #1B2A20; --evidence-inferred-bg: #2C2410; --evidence-uncertain-bg: #331B18;
+  }
+}
+                                                                            */
+
+/* ---- base --------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  /* THE FOOTER SITS AT THE BOTTOM EVEN WHEN THE PAGE IS SHORT. Measured
+     2026-09-23: /compare and /404 left 288px and 273px of bare paper under
+     the footer at 1280, and 509px and 493px at 820, because nothing told
+     the page to fill the window. /404 is a page readers actually reach.
+     A column with main taking the slack, NOT a three-row grid: the grid
+     works today only because exactly three children are in flow (the skip
+     link is positioned out of it and everything else is display:none), and
+     one visible body-level element would silently hand the 1fr to the wrong
+     row. Naming main cannot drift that way. `svh` rather than `vh` so a
+     phone's shrinking toolbar does not make the page taller than the
+     screen. */
+  min-height: 100svh; display: flex; flex-direction: column;
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 var(--fs-18)/var(--lh-text) var(--font-text);
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  text-wrap: pretty;
+}
+h1, h2, h3, h4 { margin: 0; letter-spacing: 0; text-wrap: balance; }
+h1 { font: 400 var(--fs-26)/1.1 var(--font-text); }
+h2 { font: 600 var(--fs-18)/1.2 var(--font-text); margin-block: var(--s-12) var(--s-3); }
+h3 { font: 600 var(--fs-18)/1.25 var(--font-text); margin-block: var(--s-6) var(--s-2); }
+h4 { font: 600 var(--fs-18)/1.3 var(--font-ui); margin-block: var(--s-4) var(--s-1); }
+/* A phone's title is 26px, so its section heads are one step down: at 26px
+   and bold they outranked the title on every page below 900px (§4.1 puts
+   the h1 above the h2 at both widths). After the rules above, because
+   `font:` resets the size. */
+@media (min-width: 900px) { h1 { font-size: var(--fs-40); } h2 { font-size: var(--fs-26); } }
+h2:first-child, h3:first-child { margin-block-start: 0; }
+p { margin: 0 0 var(--s-4); max-width: var(--w-text); }
+ul, ol { margin: 0 0 var(--s-4); padding-inline-start: var(--s-6); }
+a { color: var(--link); text-underline-offset: 0.15em; }
+/* A VISITED LINK MUST DIFFER BY MORE THAN HUE. #6B3A6E and the link's
+   #2A4C9B had a luminance ratio of 1.06: the same colour in greyscale, and
+   to a reader with red-green colour vision deficiency. On most sites that
+   is cosmetic; here a reader works down sixty results out of 584,660
+   entries and "have I opened this one" is navigation. The old purple was
+   also slightly MORE prominent than an unvisited link (8.26 against 7.79),
+   which is backwards: a link you have followed should recede.
+
+   Same hue (297deg) and saturation, lightened until it carries a real step:
+   5.15 against the paper and 4.69 against the SUNK paper, which is the one
+   that matters, since a row under the pointer is drawn on it and a first
+   pass at this cleared AA on the paper and failed at 4.37 on the sunk. The
+   luminance step from an unvisited link is now 1.51. */
+a:visited { color: var(--link-visited); }
+/* ONE LINK. There were two: the browser's underline, in the link's own colour,
+   on prose, and `text-decoration: none; border-bottom: 1px solid
+   var(--rule-strong)` on eighteen pages' lists and tables, so a name on /king
+   and a name on /glossary were underlined differently. The border was also
+   wrong in itself: it belongs to the box and not the text, so on a phone,
+   where an index row's link goes block, it drew a second rule under the row.
+   Written once, as an underline, the line follows the words. The hairline is
+   --rule-strong so a page of names does not read as a page of bars; hover
+   thickens it to the link's own colour (R-05: the underline changes, not the
+   hue). */
+main a { text-decoration-color: var(--rule-strong); text-decoration-thickness: 1px; }
+main a:hover, a:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+mark { border-bottom: 2px solid var(--accent); }
+hr { border: 0; border-top: 1px solid var(--rule); margin: var(--s-8) 0; }
+strong, b { font-weight: 600; }
+em, i { font-style: italic; }
+time { font-variant-numeric: lining-nums tabular-nums; }
+table, .count, .pagination, .n, .freq { font-variant-numeric: lining-nums tabular-nums; }
+code, pre, .cite-tab, .cite-act { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--fs-14); }
+/* `--pinned-h` is the sticky person head's height, set by site.js where there
+   is one, so an anchor lands below the pinned name rather than under it. */
+[id] { scroll-margin-block-start: calc(var(--s-16) + var(--pinned-h)); }
+img, svg, canvas { max-width: 100%; height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.skip-link { position: absolute; left: var(--s-2); top: -100%; padding: var(--s-2) var(--s-3);
+  background: var(--paper); border: 1px solid var(--rule-strong); z-index: 20; }
+.skip-link:focus { top: var(--s-2); }
+
+/* the running-head voice: apparatus, references, kickers (R-21, R-22) */
+.kicker, .ui, .apparatus {
+  font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.kicker, .facts-label, .figure-label, thead th, .fold > summary .lab, .site-name-over, .label, .type-tag, .list-sort, .crumbs, .tabs {
+  font-variant-caps: small-caps; letter-spacing: 0.04em; }
+.kicker a { color: inherit; }
+
+/* ---- the page ----------------------------------------------------------- */
+.site-header, .site-footer, main { padding-inline: var(--gutter); }
+.header-inner, .footer-inner, main > * { max-width: var(--w-page); margin-inline: auto; }
+main { padding-block: var(--s-8) var(--s-16); }
+body > main { flex: 1 0 auto; }   /* the slack, so the footer reaches the bottom */
+.page { max-width: var(--w-page); margin-inline: auto; }
+.page-head { margin-block-end: var(--s-8); }
+.page-head h1 { margin-block: var(--s-1) var(--s-2); }
+.deck { font: 400 var(--fs-18)/1.45 var(--font-text); color: var(--ink-muted); margin: 0 0 var(--s-2); max-width: var(--w-text); }
+.deck b { color: var(--ink); font-weight: 400; }
+.page-foot { margin-block-start: var(--s-16); padding-block-start: var(--s-6); border-top: 1px solid var(--rule); }
+
+/* where am I: the crumbs above the title, the tabs under it */
+.crumbs { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); margin: 0 0 var(--s-2); }
+.crumbs a { color: var(--link); text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+.crumbs span[aria-current] { color: var(--ink); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s-6); margin: var(--s-3) 0 0; padding: 0; list-style: none;
+  border-bottom: 1px solid var(--rule); font: 400 var(--fs-16)/1.5 var(--font-ui); }
+.tabs a, .tabs [aria-current] { display: inline-block; padding: var(--s-2) 0; color: var(--ink-muted); text-decoration: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--ink); }
+.tabs [aria-current] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs .tabs-aside { margin-inline-start: auto; }
+
+/* ---- masthead and footer ------------------------------------------------ */
+.site-header { border-bottom: 1px solid var(--rule); background: var(--paper); }
+.header-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); padding-block: var(--s-3);
+  /* THE TOP BAR MUST NOT MOVE WHEN YOU NAVIGATE. Three templates drop the
+     masthead search -- the home page, /search and the error page, each
+     because it carries a bigger search of its own -- and the search box is
+     the tallest thing in this row at 44px, so the bar was shorter on those
+     pages and everything under it jumped the moment a reader left one.
+     ("the top bar shifting", owner, 18 September.)
+     Reserving the height fixes the jump without putting a second search box
+     beside a page that already has one. box-sizing is border-box here, so
+     the padding is inside the figure. */
+  min-height: calc(44px + 2 * var(--s-3)); }
+.site-name { text-decoration: none; color: var(--ink); line-height: 1.2; }
+.site-name-over { display: block; font: 400 var(--fs-14)/1.3 var(--font-ui); color: var(--ink-muted); font-variant-caps: small-caps; letter-spacing: 0.04em; }
+.site-name-main { display: block; font: 600 var(--fs-18)/1.2 var(--font-text); }
+/* `min-width: 0` so the search box may actually shrink. A flex item refuses
+   to go below its content's minimum unless told, so an 18rem basis plus the
+   button held the masthead 2px wider than a 320px screen. */
+.mast-search { display: flex; flex: 1 1 18rem; min-width: 0; max-width: 34rem; gap: 0; }
+.mast-search input { flex: 1; min-width: 0; height: 44px; padding: 0 var(--s-3); border: 1px solid var(--rule-strong);
+  border-radius: var(--radius); background: var(--paper); font: 400 var(--fs-16) var(--font-ui); }
+.mast-search button { height: 44px; padding: 0 var(--s-4); border: 1px solid var(--ink); border-left: 0; background: var(--ink);
+  color: var(--paper); border-radius: var(--radius); cursor: pointer; font: 600 var(--fs-16) var(--font-ui); }
+@media (min-width: 900px) { .header-inner nav { margin-inline-start: auto; } }
+.main-nav { display: flex; flex-wrap: wrap; gap: var(--s-4); margin: 0; padding: 0; list-style: none; font: 400 var(--fs-16)/1.5 var(--font-ui); }
+.main-nav a { color: var(--ink); text-decoration: none; padding: var(--s-2) 0; display: inline-block; min-height: 24px; }
+.main-nav a:hover { text-decoration: underline; }
+.main-nav a[aria-current] { color: var(--accent); font-weight: 600; }
+/* Both halves of the phone menu are desktop-invisible, and the checkbox
+   must also be unreachable by keyboard up here, not merely unseen. */
+.nav-toggle { display: none; }
+.nav-open { display: none; }
+@media (max-width: 40rem) {
+  .header-inner { gap: var(--s-2) var(--s-4); }
+  .mast-search { order: 3; flex-basis: 100%; max-width: none; }
+}
+.wip-banner, .fixture-banner { max-width: var(--w-page); margin: var(--s-3) auto 0; padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--evidence-inferred); background: var(--evidence-inferred-bg); color: var(--ink);
+  font: 400 var(--fs-14)/1.45 var(--font-ui); }
+.site-footer { border-top: 1px solid var(--rule); padding-block: var(--s-8) var(--s-12); font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted); }
+.footer-links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin: 0 0 var(--s-3); padding: 0; list-style: none; }
+.footer-links a { color: var(--ink-muted); }
+.footer-ack { max-width: var(--w-text); margin: 0 0 var(--s-4); }
+.footer-build { margin: 0; }
+
+/* ---- the shared blocks --------------------------------------------------- */
+/* facts: label and value rows, no box (R-40) */
+.facts { margin: 0 0 var(--s-8); padding: 0; border-top: 1px solid var(--rule); max-width: var(--w-text); }
+.facts-row, .facts > div { display: grid; grid-template-columns: minmax(0, 9rem) 1fr; gap: var(--s-2) var(--s-4);
+  padding: var(--s-2) 0; border-bottom: 1px solid var(--rule); }
+.facts-label { font: 400 var(--fs-14)/1.6 var(--font-ui); color: var(--ink-muted); font-variant-caps: small-caps; letter-spacing: 0.04em; }
+.facts-values { min-width: 0; }
+@media (max-width: 40rem) { .facts-row, .facts > div { grid-template-columns: 1fr; gap: 0; } }
+/* the fold: the site's one disclosure. The summary says what is inside and
+   how many; nothing it reveals may be set larger than the summary itself,
+   which the token cap below enforces in the cascade for every template. */
+.fold, details.trace, details.rel-src, details.more { border-top: 1px solid var(--rule); }
+.fold:last-of-type { border-bottom: 1px solid var(--rule); }
+/* NO justify-content HERE. `space-between` distributes free space between the
+   ::before triangle and whatever follows, which is right for a summary of two
+   parts ("Styled" ... "1 ways") and wrong for one of a single part: on a
+   full-width fold it flung the label into the middle of the row and left the
+   triangle stranded at the left edge. Measured on /family/rithr, "Suggest a
+   correction to this family" began 304px into a 529px summary and "Report a
+   problem with this page" at 333px -- the two most actionable controls on the
+   page, both looking broken.
+   The alignment a summary actually wants is already expressed one rule below:
+   a trailing count pushes itself right with `margin-inline-start: auto`. That
+   states the intent, works for both shapes, and needs nothing of the parent,
+   so it is generalised to every summary rather than only .fold. */
+details > summary {
+  cursor: pointer; padding: var(--s-3) 0; list-style: none; display: flex; gap: var(--s-3);
+  align-items: baseline;
+  font-family: var(--font-text); font-size: var(--fs-18); line-height: 1.5; color: var(--ink); }
+/* align-items, because a fold's label is a bare TEXT NODE and its count a
+   span: "Offices held <span class="n">8</span>". The span is the summary's
+   only element child, so it is :first-child too and the trailing-count rules
+   below skip it by design. Left at the flex default it stretched to the line
+   box and set its 14px text at the top, so every count on every person page
+   read as a superscript. Baseline sits it on the label's line. */
+details > summary > :last-child:not(:first-child) { margin-inline-start: auto; }
+summary::-webkit-details-marker { display: none; }
+details > summary::before {
+  content: "\25B8 "; color: var(--accent); }
+details[open] > summary::before {
+  content: "\25BE "; }
+.fold > summary .lab { color: var(--ink-muted); }
+.fold > summary > span:last-child:not(:first-child) { margin-inline-start: auto; color: var(--ink-muted); font-size: var(--fs-14); }
+/* :not(:first-child) matters. A summary whose ONLY child is a span -- e.g.
+   /place/westminster's "and 24 more offices" -- matched :last-child and was
+   pushed to x=395 in a 521px row, the label adrift with the triangle stranded
+   left. A lone child is not a trailing count. */
+/* But a fold's count IS a lone child, because its label is a bare text node:
+   "Offices held <span class="n">8</span>". The rule above skips it, so ten
+   counts sat ragged against their labels. Say it semantically instead: .n is
+   a count and belongs right, .lab is westminster's label and does not. */
+.fold > summary > span.n:first-child { margin-inline-start: auto; }
+.fold > .body, .fold > div { padding: 0 0 var(--s-4); }
+details > *:not(summary) { --fs-26: var(--fs-18); --fs-40: var(--fs-18); }
+.folds { margin: 0 0 var(--s-8); max-width: var(--w-text); }
+/* the drawn apparatus and its label */
+.figure { margin: 0 0 var(--s-8); }
+.figure-label { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); font-variant-caps: small-caps; letter-spacing: 0.04em; margin: 0 0 var(--s-2); }
+/* notes: the 14px apparatus voice; why: the method note, italic */
+.note, .muted { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); margin: 0 0 var(--s-3); }
+.n, .freq { font: 400 var(--fs-14)/1 var(--font-ui); color: var(--ink-muted); }
+.why { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); max-width: var(--w-text); margin: 0 0 var(--s-3); }
+.caveat, .data-caveat { border-left: 2px solid var(--accent); padding-left: var(--s-3); margin: 0 0 var(--s-6); max-width: var(--w-text);
+  font: 400 var(--fs-16)/1.5 var(--font-text); color: var(--ink); }
+.caveat strong { color: var(--accent); font-weight: 600; }
+.lead, .lede { font-size: var(--fs-18); line-height: 1.45; max-width: var(--w-text); }
+
+/* ---- chips, labels, badges (five things, five jobs) --------------------- */
+.chip { font: 400 var(--fs-14)/1.45 var(--font-ui); border-radius: var(--radius); margin: 0 var(--s-1) var(--s-1) 0;
+  min-height: 24px; }
+a.chip:hover { border-color: var(--ink); }
+/* A heading the entry earned by sharing a page with something better is
+   shown, because hiding it would lose a real pointer, but never at the same
+   weight as one the record itself states. */
+.chip--weak { color: var(--ink-muted); border-style: dashed; }
+.subject-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-2); }
+
+.chip.on, .chip[aria-current], .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip.on .freq, .chip[aria-current] .freq, .chip[aria-pressed="true"] .freq,
+.chip.on .n, .chip[aria-current] .n, .chip[aria-pressed="true"] .n { color: var(--paper); opacity: .75; }
+/* A count is quieter than its label by tone, not opacity: muted ink at 80%
+   put every unselected chip's count under R-71's floor for 14px text. */
+.chip .freq, .chip .n { margin-inline-start: var(--s-1); color: var(--ink-muted); }
+.chip-row, .labels { margin: 0 0 var(--s-3); }
+.label, .type-tag { display: inline-block; font: 400 var(--fs-14)/1.3 var(--font-ui); color: var(--ink-muted);
+  font-variant-caps: small-caps; letter-spacing: 0.04em; border: 1px solid var(--rule); border-radius: var(--radius); padding: 0 var(--s-1); }
+.badge { display: inline-block; font-family: var(--font-ui); font-size: var(--fs-14); font-weight: 400; font-style: normal;
+  letter-spacing: 0; text-transform: none; font-variant-caps: normal; line-height: 1.3; white-space: nowrap;
+  border: 1px solid currentColor; border-radius: var(--radius); padding: 0 var(--s-2); color: var(--ink-muted); background: transparent; vertical-align: baseline; }
+.badge-inferred, .badge-candidate { color: var(--evidence-inferred); background: var(--evidence-inferred-bg); }
+.badge-uncertain::before { content: "\2691 "; }
+
+/* ---- lists of entries: the apparatus grid (R-34, R-64) ------------------ */
+.list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s-2) var(--s-4);
+  border-bottom: 1px solid var(--rule); padding-block-end: var(--s-2); margin-block-end: var(--s-3); }
+.list-count { font: 400 var(--fs-16)/1.5 var(--font-ui); color: var(--ink-muted); }
+.list-count b { color: var(--ink); font-weight: 600; }
+.list-sort { font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted); }
+.list-sort a { color: var(--link); text-decoration: none; padding: var(--s-1) var(--s-2); }
+.list-sort a.on { color: var(--accent); font-weight: 600; }
+.results, ol.result-list { list-style: none; margin: 0 0 var(--s-8); padding: 0; }
+.result { display: grid; grid-template-columns: minmax(0, var(--w-margin)) var(--s-6) minmax(0, var(--w-text)); align-items: baseline; }
+.result .result-margin, .result .yr { grid-column: 1; text-align: right; font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted);
+  font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0.04em; }
+.result .result-margin .yr { display: block; }
+.result .result-body, .result .tx, .result .result-h, .result .result-snippet { grid-column: 3; margin: 0; }
+.result .result-body a, .result .tx a { color: inherit; text-decoration: none; }
+.result .result-body a:hover, .result .tx a:hover { color: var(--accent); }
+/* TWO BADGES WITH NOTHING BETWEEN THEM. /topic printed every sample entry
+   as "14 December 1341Neweastle-on-Tyne", "10 March 1342Tower",
+   "20 October 1395Westminster" -- the date span and the place span are
+   adjacent in the markup with no whitespace, and `.tagb` carries no base
+   style at all. The only rule in this file naming it is
+   `.pmember2 .result .tagb.also{border-color:...}`, a modifier setting the
+   colour of a border nothing draws, so the base rule was lost at some point
+   and took the spacing with it. A gap is the smallest true fix: it separates
+   them without inventing a chip the owner never asked for. */
+.result .badges { grid-column: 3; margin-block-start: var(--s-1);
+  display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* The sunk ground alone vanishes on a poor screen (R-07), so the result a
+   reader came back to also carries the rail's "you are here" rule (R-10).
+   It is reached by the cursor's way back, which ends `#r<n>` on the row's
+   own id; a person's entry rows take the same mark. */
+.result.is-lit, .entry-row:target, .result:target { background: var(--paper-sunk); box-shadow: inset 2px 0 0 var(--accent); }
+@media (max-width: 899px) {
+  .result { display: block; }
+  .result .result-margin, .result .yr { text-align: left; margin-block-end: var(--s-1); }
+}
+.pagination { margin: var(--s-6) 0;
+  font: 400 var(--fs-16)/1.5 var(--font-ui); }
+.pagination a { color: var(--link); text-decoration: none; padding: var(--s-1) 0; }
+.pagination .page-here, .pagination [aria-current] { color: var(--accent); font-weight: 600; }
+.page-numbers a, .page-numbers span { padding-inline: var(--s-1); }
+/* THE "WHERE TO START" LISTS on /browse: a plain list of real destinations
+   under a heading, each with the one number that says how much is behind it.
+   Two columns where there is room, because twelve names in one column reads
+   as a queue rather than a choice. */
+.start-list { list-style: none; padding: 0; margin: var(--s-3) 0 var(--s-6);
+  columns: 2; column-gap: var(--s-8);
+  font: 400 var(--fs-16)/1.6 var(--font-ui); }
+.start-list li { break-inside: avoid; margin-block-end: var(--s-1); }
+.start-list a { text-decoration: none; }
+.start-list a:hover { text-decoration: underline; }
+.start-list .muted { font-size: var(--fs-14); }
+.start-volumes { columns: 1; }
+@media (max-width: 40rem) { .start-list { columns: 1; } }
+
+/* THE YEAR GRID on /years: 312 years, so a list is unreadable and a table is
+   overkill. A dense wrapping grid of year + count, where the count is the
+   point as much as the link: a year of 8,229 entries and a year of 7 are
+   not two years of equal record, and putting the number beside the year says
+   so without a paragraph. */
+.year-grid { list-style: none; padding: 0; margin: var(--s-3) 0 var(--s-6);
+  display: grid; gap: var(--s-1) var(--s-4);
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  font: 400 var(--fs-16)/1.5 var(--font-ui); }
+.year-grid li { display: flex; gap: var(--s-2); align-items: baseline;
+  justify-content: space-between; }
+.year-grid a { text-decoration: none; font-variant-numeric: tabular-nums; }
+.year-grid a:hover { text-decoration: underline; }
+.year-grid .muted { font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums; }
+
+/* THE ALPHABET BAR. One row of letters, wrapping, on the pagination scale
+   because it does the same job: it is how a reader reaches the part of a
+   long list that prominence never shows them. `.alphabet-deep` is the
+   second level (BA, BE, BR...), set smaller so the two read as a hierarchy
+   rather than as two equal rows of links. */
+.alphabet { display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: var(--s-2) var(--s-3); margin: var(--s-4) 0;
+  font: 400 var(--fs-16)/1.5 var(--font-ui); }
+.alphabet a { color: var(--link); text-decoration: none;
+  padding-inline: var(--s-1); }
+.alphabet a:hover { text-decoration: underline; }
+.alphabet .page-here, .alphabet [aria-current] { color: var(--accent);
+  font-weight: 600; padding-inline: var(--s-1); }
+.alphabet-deep { font-size: var(--fs-14); gap: var(--s-1) var(--s-3);
+  margin-block-end: var(--s-6); }
+.showing-note { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); }
+.no-results { font: italic 400 var(--fs-18)/1.5 var(--font-text); color: var(--ink-muted); margin: var(--s-4) 0; }
+
+/* ---- tables ---------------------------------------------------------------- */
+table { border-collapse: collapse; width: 100%; max-width: var(--w-page); font: 400 var(--fs-16)/1.45 var(--font-ui); margin: 0 0 var(--s-6); }
+th { text-align: left; font-weight: 600; color: var(--ink-muted); font-variant-caps: small-caps; letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--rule-strong); padding: var(--s-2) var(--s-3) var(--s-2) 0; }
+tbody th { font-variant-caps: normal; letter-spacing: 0; color: var(--ink); border-bottom: 1px solid var(--rule); }   /* a row's own head is a name, not a label */
+td { border-bottom: 1px solid var(--rule); padding: var(--s-2) var(--s-3) var(--s-2) 0; vertical-align: top; }
+td.num, th.num { text-align: right; }
+caption { text-align: left; font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); padding: 0 0 var(--s-2); }
+
+/* ---- forms and buttons ---------------------------------------------------- */
+input[type=search], input[type=text], input[type=email], input[type=url], input[type=number], select, textarea {
+  padding: var(--s-2) var(--s-3); border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--paper);
+  font: 400 var(--fs-16)/1.5 var(--font-ui); min-height: 44px; }
+/* 24px is the floor WCAG 2.5.8 sets for a pointer target, and these are
+   bare inputs: the compare pickers on /families and /people carry only an
+   aria-label, with no <label> around them to enlarge the hit area, so the
+   box IS the target. Measured at 390px before this: 22x22 rendered from a
+   declared 20, on 114 pickers down one family page. The masthead search is
+   already deliberately 44px. */
+input[type=checkbox], input[type=radio] { width: 24px; height: 24px;
+  accent-color: var(--accent); margin: 0 var(--s-1) 0 0; vertical-align: -6px; }
+label { font: 400 var(--fs-16)/1.5 var(--font-ui); }
+button, .btn { display: inline-block; padding: var(--s-2) var(--s-4); min-height: 44px; border: 1px solid var(--ink); border-radius: var(--radius);
+  background: var(--ink); color: var(--paper); font: 600 var(--fs-16)/1.5 var(--font-ui); text-decoration: none; cursor: pointer; }
+button:hover, .btn:hover { background: var(--ink-muted); border-color: var(--ink-muted); }
+.btn-secondary, button.secondary { background: transparent; color: var(--ink); }
+.btn-small { min-height: 32px; padding: var(--s-1) var(--s-3); font-size: var(--fs-14); }
+.btn span { display: inline; }
+.search-bar { max-width: 34rem; }
+.search-bar input { flex: 1; min-width: 0; border-radius: var(--radius); }
+.search-bar button { border-radius: var(--radius); }
+.search-controls { margin-block-start: var(--s-2);
+  font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted); }
+
+/* ---- plates: a map or chart sits in a hairline frame ---------------------- */
+.plate, .map-wrap, .map-box, .chart-box { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); }
+.chart-card { padding: 0; margin: 0 0 var(--s-4); }
+.chart-card h2, .chart-head h2 { font-size: var(--fs-18); margin-block: 0 var(--s-2); }
+.map-watermark { font: 400 var(--fs-14)/1 var(--font-ui); color: var(--ink-muted); }
+.data-note summary { cursor: pointer; color: var(--link); font-family: var(--font-ui); font-size: var(--fs-14); }
+
+/* ---- print -------------------------------------------------------------- */
+@media print { .site-header, .site-footer, .tabs, .skip-link, button, .btn { display: none !important; } }
+/* The one line a printed sheet cannot lose: what this is and where it
+   came from. Print hides the header and the footer, rightly, since both
+   are navigation, and the page's own address went with them: a printed
+   entry and a printed person page carried no URL anywhere. Off screen,
+   on paper. */
+.print-src { display: none; }
+@media print { .print-src { display: block; margin-top: var(--s-4);
+  padding-top: var(--s-2); border-top: 1px solid var(--rule);
+  font: var(--fs-14) var(--font-ui); color: var(--ink-muted); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---- cards: one card for a life (person profile) and for a kinsman (connections) ----
+   The years or the name lead at the text size; the word for the tie, the
+   span and the count sit under it in the apparatus size. One border, no
+   coloured edge: the certainty is a badge, the doubt a dashed border. */
+.tree-cards { list-style: none; margin: 0 0 var(--s-4); padding: 0; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--s-3); }
+.tcard { display: grid; gap: var(--s-1); align-content: start; padding: var(--s-3);
+  border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); }
+.tcard.is-uncertain { border-style: dashed; }
+.tcard-word, .tcard-src, .tcard-first, .band-bound, .band-who, .band-note {
+  font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); }
+.tcard-name, .band-years { font: 600 var(--fs-18)/1.3 var(--font-text); color: var(--ink); text-decoration: none; }
+a.tcard-name:hover { color: var(--link); }
+.tcard-src, .tcard-first { text-decoration: none; }
+.tcard-src:hover, .tcard-first:hover { color: var(--link); text-decoration: underline; }
+.band-bound { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); }
+.band-bound a { color: var(--ink); text-decoration: none; }
+.band-bound a:hover span { color: var(--link); text-decoration: underline; }
+.tree-row + .tree-row { margin-block-start: var(--s-6); }
+.tree-h { margin-block: 0 var(--s-3); }
+/* the lives as a row of chips (connections page): pick one to keep its people */
+.cm-strip { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0 0 var(--s-3); }
+/* ways in (person entries): a label and its chips, one facts row per way */
+.ways-in { margin: 0 0 var(--s-8); }
+.ways-in .facts { margin-block-end: 0; }
+.way-note { margin: var(--s-1) 0 0; }
+.pair-claim { border-left: 2px solid var(--rule-strong); padding-left: var(--s-3); max-width: var(--w-text); margin: 0 0 var(--s-6); }
+.pair-conf { display: block; margin-top: var(--s-1); }
+
+/* ---- a chart row names its life: the card it belongs to, one click up ---- */
+.lifechart-marks > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-3); align-items: baseline; }
+.lifechart-marks > li > .lifemark-src { grid-column: 1 / -1; }
+/* AN `auto` TRACK TAKES WHAT ITS CONTENT ASKS FOR, and on a phone that is
+   most of the row: measured at 320px, the two tracks came out 123.6px and
+   152.4px, so the claim was squeezed into 124px and "husband of Sibyl le
+   Despenser (also spelled Sybil...)" ran 165px tall at about 15 characters
+   a line. The row inside it already stacks at this width; the list item
+   around it did not. */
+@media (max-width: 40rem) { .lifechart-marks > li { grid-template-columns: 1fr; } }
+.life-ref { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); text-decoration: none; white-space: nowrap;
+  display: inline-block; min-height: 24px; }
+/* R-73: a 14px link stands 20px tall, and these sit a row's height from the
+   next link, so each is given the 24px a finger needs. */
+.band-bound a, a.tcard-word { min-height: 24px; }
+.life-ref:hover, .life-ref:focus-visible { color: var(--link); text-decoration: underline; }
+.tcard:target { border-color: var(--accent); }
+
+/* ======================================================================
+   The components with behaviour, ported onto the same tokens. Their
+   comments carry the owner's own words for why each exists; keep them.
+   ====================================================================== */
+
+/* ==== ported: search (old lines 359-492) ==== */
+/* ---- search ------------------------------------------------------------- */
+.search-form { margin: var(--s-4) 0 var(--s-6); }
+.search-bar { display: flex; align-items: stretch; border-bottom: 1px solid var(--ink); }
+.search-bar input[type="search"] { flex: 1; border: 0; font-size: var(--fs-18); }
+.search-controls { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); align-items: center; margin-top: var(--s-3); }
+.control-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); font-size: var(--fs-14); max-width: 100%; min-width: 0; }
+.control-chip select { width: auto; flex: 1 1 8rem; min-width: 0; border-bottom-color: var(--rule-strong); }
+/* The "Matching: ..." line, printed where a search box has no precision control
+   to offer. It stands in the slot the control chip would occupy, so it takes the
+   chip's size and sits on the chip's baseline: a statement of fact, not a
+   disabled control. */
+.search-note { font-size: var(--fs-14); align-self: center; }
+.toggle-line { display: inline-flex; align-items: center; gap: var(--s-2); cursor: pointer; font-size: var(--fs-14); text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 400; margin: 0; }
+.toggle-line input { width: auto; }
+.mode-toggle, .link-quiet { font-size: var(--fs-14); }
+
+.help-q {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.25rem; height: 1.25rem; border: 1px solid var(--rule-strong);
+  border-radius: var(--radius); font-size: var(--fs-14); color: var(--ink-muted); cursor: help;
+  font-weight: 600; position: relative; flex: none;
+}
+.help-q:hover { border-color: var(--accent); color: var(--accent); }
+.help-q .tip {
+  position: absolute; bottom: 150%; left: 50%; transform: translateX(-50%) translateY(6px);
+  /* Capped against the VIEWPORT as well as the text size. `18rem` grows
+     with the root font, so at 200% text zoom this box became 576px wide,
+     and centred on an icon near the right margin it crossed the edge by
+     4px. The vw term never bites at normal size (34vw of 1280 is 435px,
+     so the 18rem cap still wins) and takes over exactly when the text has
+     grown enough to matter.
+
+     Worth knowing if you re-measure this: `rem` inside a MEDIA CONDITION
+     is always relative to the initial 16px, never to the user's zoom. So
+     real browser text zoom flips `max-width: 52rem` and hands the tooltip
+     to the bottom-sheet rule below, while setting `html { font-size }` in
+     script does not. The script version is the stricter of the two, which
+     is why this cap is here at all. */
+  width: max-content; max-width: min(18rem, 34vw); background: var(--ink); color: var(--paper);
+  padding: var(--s-3) var(--s-3); font-size: var(--fs-14); line-height: 1.45;
+  text-transform: none; font-weight: 400; opacity: 0; visibility: hidden;
+  transition: opacity var(--motion) ease-out, transform var(--motion) ease-out; z-index: 40; text-align: left;
+}
+.help-q:hover .tip, .help-q:focus-visible .tip { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+
+/* "what's being searched" panel */
+
+/* suggestion chips (accept/reject before searching) */
+.suggest-box { border-top: 1px solid var(--rule); padding-block-start: var(--s-3); margin: var(--s-2) 0 var(--s-4); }
+.suggest-box h2 { font-size: var(--fs-16); margin: 0 0 var(--s-2); }
+.chip-row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.chip {
+  display: inline-flex; align-items: center; gap: var(--s-1); border: 1px solid var(--rule-strong);
+  background: var(--paper); padding: var(--s-1) var(--s-3); font-size: var(--fs-14); cursor: pointer;
+  transition: opacity var(--motion) ease-out, transform var(--motion) ease-out;
+  text-decoration: none; color: var(--ink);
+}
+.chip:hover { border-color: var(--accent); text-decoration: none; }
+.chip .freq { color: var(--ink-muted); font-size: var(--fs-14); }
+
+.adv-fields { margin-top: var(--s-4); border-top: 1px solid var(--rule); padding-top: var(--s-4); }
+.adv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: var(--s-4); }
+.adv-kings { border: none; padding: 0; margin: 0; }
+.adv-kings legend { padding: 0; }
+.adv-kings label { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.adv-kings input { width: auto; margin-right: var(--s-2); }
+.adv-actions { margin-top: var(--s-4); display: flex; gap: var(--s-4); align-items: center; }
+
+.search-layout { display: grid; grid-template-columns: 16rem 1fr; gap: var(--s-12); align-items: start; }
+/* A search that matched nothing renders no facets, so the results section became
+   the FIRST grid child and dropped into the 16rem sidebar track: the "no entries
+   matched" note, the one thing on that page a reader needs, was being set about
+   230px wide and broken over ten lines. Where there is no sidebar there is no
+   sidebar column. */
+.search-layout:not(:has(> .facets)) { grid-template-columns: 1fr; }
+@media (max-width: 899px) { .search-layout { grid-template-columns: 1fr; gap: var(--s-6); } }
+
+.facets { border-top: 1px solid var(--ink); padding-top: var(--s-3); font-size: var(--fs-16); }
+.facet-h { margin: 0 0 var(--s-3); font-size: var(--fs-18); }
+.facet-group h3 { margin: var(--s-4) 0 var(--s-1); font-family: var(--font-ui); font-size: var(--fs-14); font-variant-caps: small-caps; letter-spacing: 0.04em; color: var(--ink-muted); }
+.facet-group ul { list-style: none; margin: 0; padding: 0; }
+.facet-group li { margin: var(--s-1) 0; }
+.facet-line { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; }
+.facet-group a { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; text-decoration: none; }
+/* The name is the link and the count is a count, so the line goes under the
+   name alone. A flex item takes its parent's underline, so it is moved onto
+   the name rather than taken off the number. */
+.facet-group a > span:first-child { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 0.15em; }
+.facet-group a:hover > span:first-child { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+.facet-n { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.facet-active { font-weight: 600; color: var(--accent); }
+.facet-x { color: var(--accent); }
+
+/* counts bar: documents · acts · people */
+.counts-bar { border: 1px solid var(--ink); background: var(--paper); }
+.count-cell { padding: var(--s-3) var(--s-4); border-right: 1px solid var(--rule); }
+.count-cell:last-child { border-right: 0; }
+.count-num { font-family: var(--font-text); display: block; }
+.count-label { margin-top: var(--s-1); display: block; }
+
+.result-count { color: var(--ink-muted); display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); align-items: baseline; }
+.export-link, .focus-link { font-size: var(--fs-14); }
+.fuzzy-note { background: var(--evidence-inferred-bg); color: var(--evidence-inferred); border-left: 2px solid var(--evidence-inferred); padding: var(--s-3) var(--s-4); }
+.result-list { list-style: none; padding: 0; margin: 0; }
+.result { border-bottom: 1px solid var(--rule); padding: var(--s-6) 0; transition: opacity var(--motion) ease-out, transform var(--motion) ease-out; }
+.result:hover { background: color-mix(in srgb, var(--paper) 50%, transparent); }
+.result-h { margin: 0 0 var(--s-1); font-size: var(--fs-18); }
+.result-h a { color: var(--ink); }
+.result-h a:hover { color: var(--accent); text-decoration: none; }
+.result-meta { margin: 0 0 var(--s-2); font-size: var(--fs-14); color: var(--ink-muted); display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); align-items: center; }
+.result-snippet { margin: 0; font-family: var(--font-text); font-size: var(--fs-18); }
+.result-snippet.focused { border-left: 2px solid var(--accent); padding-left: var(--s-3); }
+mark { background: var(--highlight); padding: 0 0.12em; color: inherit; }
+.pagination { display: flex; gap: var(--s-6); align-items: center; padding: var(--s-6) 0; flex-wrap: wrap; }
+/* The page numbers wrap. A run of them is as long as the result set is deep,
+   and at 320px it was 319px wide inside a 288px column, so search and the
+   county page scrolled sideways by 15px. A pager that cannot wrap is a pager
+   that decides how narrow the site is allowed to be. */
+.pagination .page-numbers { display: inline-flex; flex-wrap: wrap; gap: var(--s-3); align-items: baseline; }
+.pagination .page-here { font-weight: 600; border-bottom: 2px solid currentColor; }
+.result-repeats { font-size: var(--fs-14); margin-top: var(--s-1); }
+/* Every cut list says it is cut. The notice belongs to the list above it, so it
+   is set tight under it in the caption voice rather than as another paragraph
+   of the page. Up to two of these can appear on one page, which is the other
+   reason they must stay quiet. */
+.showing-note { font-size: var(--fs-14); margin: var(--s-1) 0 0; }
+/* What every row in the list below would otherwise repeat, said once above it.
+   Five hundred rows each stamped "date: inferred" and "linked by name" is a
+   fact about the list wearing the clothes of a fact about a row, and it cost
+   100kB on one person page. The line is set as quietly as the badges it
+   replaced, because it is the same apparatus, said once. */
+
+.no-results { border: 1px solid var(--rule); padding: var(--s-6); background: var(--paper); }
+
+/* type tag */
+.type-tag { display: inline-block; font-size: var(--fs-14); font-variant-caps: small-caps; letter-spacing: 0.04em; border: 1px solid var(--rule-strong); padding: var(--s-1) var(--s-2); color: var(--ink-muted); }
+
+/* an active filter, worn as a tag you can take off */
+a.filter-chip { text-decoration: none; }
+a.filter-chip:hover, a.filter-chip:focus { border-color: var(--accent); color: var(--ink); }
+
+/* ==== ported: badges (old lines 493-548) ==== */
+/* ---- badges (color + text, never color alone) -------------------------- */
+/* SELF-CONTAINED: a badge looks the same everywhere or it is a bug. Every
+   inheritable text property is pinned here, because contexts kept leaking
+   into it -- an uppercased roles list, the `*` selectors that size a
+   citation block's children -- and the same words rendered three ways.
+   "when we have the same tag it should LOOK THE SAME across the entire
+   website" (owner, 2026-08-16). */
+.badge, .lifemark-src .badge, .rel-src .badge {
+  display: inline-block; font-family: var(--font-ui); font-size: var(--fs-14);
+  font-weight: 600; font-style: normal; letter-spacing: 0.04em;
+  text-transform: none; font-variant-caps: normal; line-height: 1.1;
+  padding: var(--s-1) var(--s-2); border-radius: var(--radius); border: 1px solid;
+  vertical-align: middle; cursor: help; white-space: nowrap;
+}
+.badge-exact { background: var(--evidence-exact-bg); border-color: var(--evidence-exact); color: var(--evidence-exact); }
+.badge-inferred { background: var(--evidence-inferred-bg); border-color: var(--evidence-inferred); color: var(--evidence-inferred); }
+.badge-uncertain { background: var(--evidence-uncertain-bg); border-color: var(--evidence-uncertain); color: var(--evidence-uncertain); }
+/* THE three-level evidence language (docs/DESIGN_DIRECTION.md):
+   verified/exact = green · probable/inferred = amber · uncertain/review = red.
+   badge-candidate is the amber level with a help cursor (machine-matched
+   lead, unconfirmed), deliberately NOT a fourth colour. */
+.badge-candidate { background: var(--evidence-inferred-bg); border-color: var(--evidence-inferred); color: var(--evidence-inferred); cursor: help; }
+
+/* What a citation DOES to the act it names (etl.entrylinks): confirms it,
+   copies it out, revokes it, recites it. These say what KIND of act this is,
+   never how sure we are of it, so they stay clear of the three evidence
+   colours above and read as one quiet family. The word "probable" or
+   "possible" is printed beside them as text, which is where the uncertainty
+   is stated. Revocation is the one that undoes something, so it is the one
+   that is allowed to look different. */
+.badge-confirmation{ background: var(--paper-sunk); border-color: var(--link); color: var(--link); }
+.badge-revocation { background: var(--evidence-uncertain-bg); border-color: var(--evidence-uncertain); color: var(--evidence-uncertain); }
+
+/* The chancery repeating itself (etl.entrylinks again): the same act enrolled
+   twice, reworded, or issued again later. These are the same sort of statement
+   as the four above, what KIND of link this is and never how sure we are, so
+   they join that family rather than start a fifth. They had no rule at all,
+   which left every one of the 13,330 repetition badges the only uncoloured
+   badge on the site. How sure we are is the word printed beside them. */
+.badge-reissue { background: var(--paper-sunk); border-color: var(--rule-strong); color: var(--ink-muted); }
+
+/* A row's weight, on /admin/curate: how many entries, mentions or
+   attestations a decision touches, measured from the corpus. Deliberately
+   NOT one of the exact/inferred/uncertain colours above: those say how sure
+   the evidence is, this says how much is riding on it, and conflating the
+   two would make a well-attested trifle look like an urgent one. */
+.badge-impact { background: var(--paper); border-color: var(--rule-strong); color: var(--ink); cursor: default; }
+
+/* ==== ported: entry page (old lines 549-651) ==== */
+/* ---- entry -------------------------------------------------------------- */
+.entry-meta { font-size: var(--fs-16); color: var(--ink-muted); margin: var(--s-1) 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); align-items: center; }
+/* `--lh-text`, because `--lh-body` does not exist. The pre-port stylesheet
+   defined `--lh-body: 1.65` for running text; the port carried the
+   REFERENCE across and left the definition behind, so this line-height has
+   been dropped ever since, on the roll text itself, the one thing on the
+   site a reader is here to read. `--lh-text` (1.62) is this system's name
+   for the same measure. Fifth instance of this port's damage, and the one
+   that found the other four: it was caught by
+   test_every_custom_property_used_is_defined_somewhere, not by eye. */
+.entry-text { max-width: var(--w-text); font-family: var(--font-text); font-size: var(--fs-18); line-height: var(--lh-text); background: var(--paper); border: 1px solid var(--rule); padding: var(--s-6) var(--s-8); margin: var(--s-6) 0; }
+.entry-text p { margin: 0; white-space: pre-line; }
+.entry-text .drop p:first-of-type::first-letter { font-family: var(--font-text); float: left; font-size: var(--fs-40); line-height: 0.72; padding: var(--s-1) var(--s-3) 0 0; color: var(--accent); }
+
+/* segmented items */
+.item-list { list-style: none; padding: 0; margin: 0; counter-reset: itm; }
+.item { border-top: 1px solid var(--rule); padding: var(--s-3) 0 var(--s-3) 0; display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); transition: opacity var(--motion) ease-out, transform var(--motion) ease-out; }
+.item .item-type { font-size: var(--fs-14); font-variant-caps: small-caps; letter-spacing: 0.04em; color: var(--ink-muted); border: 1px solid var(--rule-strong); padding: var(--s-1) var(--s-2); height: fit-content; white-space: nowrap; }
+.item-body { font-family: var(--font-text); font-size: var(--fs-18); }
+
+.source-line { display: flex; gap: var(--s-4); align-items: center; flex-wrap: wrap; }
+/* the count is part of what the card leads to, so it takes the card's colour */
+.ocr-badge { background: var(--evidence-inferred-bg); color: var(--evidence-inferred);
+  border-color: var(--evidence-inferred); border-radius: var(--radius); }
+.ocr-review { background: var(--evidence-uncertain); color: var(--paper); border-color: var(--evidence-uncertain); }
+.facsimile { margin: var(--s-6) 0; border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s-2) var(--s-3); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.facsimile > summary { cursor: pointer; list-style: none; display: flex; gap: var(--s-3); align-items: baseline; flex-wrap: wrap; }
+.facsimile > summary::-webkit-details-marker { display: none; }
+.facsimile-frame { display: block; }
+.facsimile-frame img { display: block; max-width: 100%; height: auto; border: 1px solid var(--ink); }
+.crosslinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: var(--s-4); margin: var(--s-6) 0; }
+.crosslink-card { border-top: 1px solid var(--ink); padding-top: var(--s-3); }
+.crosslink-card h3 { margin: 0 0 var(--s-2); font-size: var(--fs-16); }
+.person-chip { font-weight: 600; }
+.mini-list { list-style: none; padding: 0; margin: 0; font-size: var(--fs-16); }
+.mini-list li { padding: var(--s-1) 0; border-bottom: 1px solid var(--rule); }
+/* The scribal spellings a claim was read under. One step down from the row,
+   never a third size: this parenthesis carried its own font-size on the kin
+   rows and is the sort of thing the owner means by "each line has like
+   different font/size (why??)". */
+.kin-alt { font-size: var(--fs-14); }
+
+/* THE FAMILY TIMELINE. One `lifebar` per member under that member's name, all
+   on the one `year_axis` printed under the list -- the same picture, the same
+   macro and the same corpus scale as the person page, so a member's row here
+   is the same length and in the same place as their own page's bar.
+
+   The bar sits in the text column, under the name it belongs to, so the years
+   in the margin, the name, and the drawing of those years are one row. */
+/* "this would also mean making the line longer" -- and they are right that
+   coupling needs width: a strip you hover to pick a year cannot be 32rem wide
+   and hold three centuries. It takes the column. */
+/* The .fam-timeline roster it described was removed: at 189,000 bytes it was
+   61.6% of /family/burg (docs/review/performance.md). Its five rules outlived
+   it here by a fortnight, styling a class no template spells. */
+
+/* ==== ported: ways in + companions (old lines 652-705) ==== */
+/* WAYS IN: the named routes through one heavily-recorded person's entries.
+   A definition list, because that is what it is: each way named, and under it
+   the chips it offers. No bars and no chart, deliberately, since what a reader
+   does here is pick one, and a picture of the sizes is not the picking. */
+/* The footing is the point of the panel: what the entry itself says, against
+   what is only a convenient slice of the calendar. Quiet, but never hidden. */
+
+/* Who a person stands beside: a name, how sure, and the way to the entries. */
+
+.map { border: 1px solid var(--rule); }
+.map-small { height: 17rem; max-width: 38rem; margin-block: var(--s-6); }
+.map-large { height: 28rem; margin: var(--s-4) 0 var(--s-6); }
+
+/* MAPLIBRE'S OWN PARTS, ON THE SYSTEM. Its popups, zoom buttons, scale and
+   attribution came from the vendor sheet alone: pure white over black
+   shadows (R-11), in 12px Helvetica (R-13, R-15). And the site's own
+   `button` rule reached the popup's close button and coloured its cross in
+   the paper it sits on, so the cross was not there to see.
+
+   The vendor sheet loads AFTER this one (a page's head block, or appended
+   by maps_lazy.js), so each rule is one element stronger, `html`, to win in
+   either order. Skin only: where things sit is still MapLibre's. */
+html .maplibregl-map { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink); }
+html .maplibregl-popup-content {
+  background: var(--paper); color: var(--ink);
+  border: 1px solid var(--rule-strong); border-radius: var(--radius);
+  box-shadow: none; padding: var(--s-2) var(--s-3); }
+html .maplibregl-popup-content:has(.maplibregl-popup-close-button) {
+  padding-right: var(--s-12); min-height: 44px; }
+html .maplibregl-popup-content .muted { margin: 0; }
+html .maplibregl-popup-anchor-top .maplibregl-popup-tip,
+html .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+html .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--rule-strong); }
+html .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+html .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+html .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--rule-strong); }
+html .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--rule-strong); }
+html .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--rule-strong); }
+/* 44px each way, what the `button` rule gives it and the most a thumb asks;
+   the popup keeps clear of it above. */
+html .maplibregl-popup-close-button {
+  min-height: 44px; min-width: 44px; padding: 0; border: 0; background: transparent;
+  color: var(--ink-muted); font: 400 var(--fs-18)/1 var(--font-ui); }
+html .maplibregl-popup-close-button:hover { background: var(--paper-sunk); color: var(--ink); }
+html .maplibregl-ctrl-group { background: var(--paper); border-radius: var(--radius); }
+/* the vendor draws its ring under `:not(:empty)`, one class stronger */
+html .maplibregl-ctrl-group:not(:empty) { border: 1px solid var(--rule-strong); box-shadow: none; }
+html .maplibregl-ctrl-group button + button { border-top: 1px solid var(--rule); }
+html .maplibregl-ctrl.maplibregl-ctrl-attrib,
+html .maplibregl-ctrl-attrib.maplibregl-compact,
+html .maplibregl-ctrl-attrib-button { background-color: var(--paper); }
+html .maplibregl-ctrl-attrib a { color: var(--ink-muted); }
+/* The attribution is a <details>, so the fold's padding and vermilion triangle
+   reached its button, under the "i" at a phone's width. It is no fold. */
+html .maplibregl-ctrl-attrib-button { padding: 0; }
+html .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button::before { content: none; }
+html .maplibregl-ctrl-scale {
+  background-color: var(--paper); border-color: var(--ink-muted);
+  color: var(--ink-muted); font-size: var(--fs-14); }
+
+/* "Cite this": every format a tab over one panel, Download and Copy in
+   the bar. A tab is a radio and its label, the nav toggle's pattern, so
+   the tabs need no script (R-46) and every format is in the page as text
+   (R-44). `order` lifts the tabs and actions into the first row; the text
+   after the checked radio fills the second. The bar is set in the code's
+   monospace (DESIGN-RULES §19, 2026-11-09). */
+.citation-block { margin: var(--s-8) 0; max-width: var(--w-text); }
+.cite-head { display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--s-4); margin-bottom: var(--s-3); }
+.citation-block h2 { margin: 0; font-size: var(--fs-18); }
+.cite-how { font-size: var(--fs-14); }
+.cite-panel { display: flex; flex-wrap: wrap; align-items: center;
+  background: var(--paper-sunk); border: 1px solid var(--rule); }
+.cite-panel::before { content: ""; order: 1; flex: 1 0 0; }
+.cite-tab { order: 0; z-index: 1; padding: var(--s-2); line-height: var(--lh-ui);
+  color: var(--ink-muted); border-bottom: 2px solid transparent; cursor: pointer; }
+.cite-tab:hover { color: var(--ink); }
+.cite-pick:checked + .cite-tab { color: var(--ink); border-bottom-color: var(--accent); }
+.cite-pick:focus-visible + .cite-tab { outline: 3px solid var(--link); outline-offset: 2px; }
+/* Download and Copy, quiet until pointed at. A format's Download shows
+   only while its tab is open. */
+.cite-act { order: 2; display: none; align-items: center; gap: var(--s-1); min-height: 32px;
+  margin: var(--s-1) 0; padding: 0 var(--s-2); font-weight: 400; line-height: var(--lh-ui);
+  color: var(--ink-muted); background: transparent; border: 1px solid transparent;
+  border-radius: var(--radius); text-decoration: none; cursor: pointer;
+  transition: opacity var(--motion) ease-out, transform var(--motion) ease-out; }
+.cite-act:last-child { margin-inline-end: var(--s-2); }
+.cite-act:hover { color: var(--ink); background: var(--paper); border-color: var(--rule-strong); }
+.cite-act:active { transform: scale(0.96); }
+.cite-pick:checked + .cite-tab + .cite-code + .cite-act { display: inline-flex; }
+.glyph { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* Both faces of Copy share one cell, so "Copied" never moves it. */
+.copy-btn { display: inline-grid; }
+.copy-face { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: var(--s-1);
+  transition: opacity var(--motion) ease-out, transform var(--motion) ease-out; }
+.copy-face + .copy-face, .copy-btn.is-copied .copy-face:first-child { opacity: 0; }
+.copy-btn.is-copied .copy-face + .copy-face { opacity: 1; color: var(--ink); }
+.citation-text, .cite-code { order: 3; flex: 1 0 100%; display: none; margin: -1px 0 0;
+  padding: var(--s-4); max-width: none; background: var(--paper); border-top: 1px solid var(--rule); }
+.cite-pick:checked + .cite-tab + * { display: block; }
+/* A citation wraps: it ends in a URL, one unbreakable word, which pushed
+   the entry page 154px sideways at 320px. Code wraps too, each line hung
+   under itself; overflow-x is for a token wider than the panel. */
+.citation-text { font: 400 var(--fs-16)/var(--lh-text) var(--font-text); overflow-wrap: anywhere; }
+.cite-code { line-height: var(--lh-ui); white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; }
+.cite-code .ln { display: inline-block; width: 100%; padding-inline-start: var(--hang);
+  text-indent: calc(var(--hang) * -1); }
+/* a wrapped value continues under itself: "  howpublished = {", "TY  - " */
+.cite-code[data-format="bib"] { --hang: 18ch; }
+.cite-code[data-format="ris"] { --hang: 6ch; }
+.cite-code .tk { color: var(--ink-muted); }
+
+.prevnext { display: flex; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; margin: var(--s-8) 0; border-top: 1px solid var(--rule); padding-top: var(--s-4); }
+
+/* flag form */
+.flag-section { border-top: 1px solid var(--ink); margin-top: var(--s-8); max-width: 46rem; }
+.flag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); margin-bottom: var(--s-3); }
+@media (max-width: 40rem) { .flag-grid { grid-template-columns: 1fr; } }
+/* A GRID CELL WILL NOT SHRINK BELOW ITS CONTENT unless told to. The Issue
+   type <select> is as wide as its longest option ("Wrong or misparsed
+   date"), and a grid item defaults to min-width:auto, so at 320px the cells
+   stayed 313px inside a 288px grid and pushed the form 9px off the right of
+   the screen, on all 22 page types that carry it. The select already had
+   min-width:0 and max-width:100%, which did nothing, because 100% was 100%
+   of the oversized CELL. */
+.flag-grid > * { min-width: 0; }
+.flag-form textarea { margin-bottom: var(--s-3); }
+/* The spam honeypot, hidden without dragging the page sideways.
+
+   It used to hide at left:-9999px, which a browser counts as part of the
+   scrollable area: the entry page scrolled 154px sideways at 320px wide and
+   98px at 375px, the worst offender on the site, over a field no reader can
+   see. Clipping hides it just as thoroughly from a person and a screen
+   reader while occupying a 1px box that nothing has to scroll to. Still
+   focusable and still submitted, so it catches bots exactly as before. */
+.hp-field {
+  position: absolute !important; width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ==== ported: tables + two-column lists (old lines 706-734) ==== */
+/* ---- tables ------------------------------------------------------------- */
+/* background-COLOR, not the `background` shorthand, and this is not a
+   stylistic preference. The shorthand resets background-image to none, and
+   `.data-table` (0,1,0) outranks the `table` (0,0,1) rule below that paints
+   the narrow-screen scroll shade -- whatever their order. So the shade this
+   file describes as "the right edge shaded so it is clear there is more of
+   it" had never once rendered, on any page, at any width: measured
+   2026-09-22, the rightmost 24px of /people at 390px was flat paper. Five
+   page-scoped rules further down (.peoplelist2 and its siblings) repeated
+   the same shorthand and are corrected the same way. */
+.data-table { border-collapse: collapse; width: 100%; background-color: var(--paper); border: 1px solid var(--rule); font-size: var(--fs-16); margin: var(--s-3) 0 var(--s-6); }
+.data-table caption { text-align: left; font-weight: 600; padding: var(--s-2) 0; font-family: var(--font-text); }
+.data-table th, .data-table td { text-align: left; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--rule); vertical-align: top; }
+.data-table thead th { background: var(--paper-sunk); font-size: var(--fs-14); font-variant-caps: small-caps; letter-spacing: 0.04em; }
+.data-table.compact { width: auto; min-width: 18rem; }
+.note-cell { max-width: 24rem; }
+.action-cell form { display: inline-block; margin-right: var(--s-1); }
+
+/* Compare mode on the people table: the pick column is hidden until the reader
+   opts in. These lived in an inline <style> block in dim_people.html, the one
+   page on the site that carried its own stylesheet. */
+#people-table .cmp-col { display: none; }
+#people-table.comparing .cmp-col { display: table-cell; }
+.compare-controls { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: var(--s-3) 0; }
+
+/* ---- browse / cards ----------------------------------------------------- */
+.browse-cards { list-style: none; padding: 0; border-top: 1px solid var(--ink); }
+.browse-cards li { border-top: 1px solid var(--rule); padding: var(--s-3) 0; display: grid; grid-template-columns: minmax(0, 14rem) 1fr; gap: var(--s-4); }
+.browse-cards li:first-child { border-top: 0; }
+.browse-cards h2 { margin: 0 0 var(--s-1); }
+.browse-cards p { margin: 0; max-width: var(--w-text); color: var(--ink-muted); font-size: var(--fs-16); }
+/* The shared two-column list: spelling variants, a county's places, an office
+   index. One class rather than an inline style repeated per template, so the
+   narrow-screen collapse below reaches every one of them. */
+.cols-2 { columns: 2; column-gap: var(--s-8); }
+.cols-2 > li { break-inside: avoid; }
+@media (max-width: 40rem) { .cols-2 { columns: 1; } }
+
+/* ==== ported: visualizations + topic + help (old lines 735-811) ==== */
+/* ---- visualizations ----------------------------------------------------- */
+.viz-toolbar { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-6); align-items: end; margin: var(--s-4) 0 var(--s-6); padding-bottom: var(--s-4); border-bottom: 1px solid var(--rule); }
+.viz-filter { display: flex; gap: 0; align-items: stretch; border-bottom: 1px solid var(--ink); max-width: 26rem; flex: 1 1 18rem; }
+.viz-filter input { border: 0; }
+/* five granularity choices are wider than a phone, so the switch wraps
+   inside its own border rather than carrying the page off the screen */
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--s-6); }
+/* A grid or flex item's default min-width is auto, which is its min-content
+   width, so one long child widens the whole track. Every layout container on
+   the site wants the same floor, and it is cheaper to say so once. */
+.chart-grid > *, .topic-grid > *, .crosslinks > *, .moves-grid > *, .itin-reigns > *, .search-layout > *, .adv-grid > *, .browse-cards > *, .king-list > * { min-width: 0; }
+/* every canvas here is a chart or a map, and none of them has any business
+   being wider than the box it was drawn into */
+canvas { max-width: 100%; }
+.chart-card.wide { grid-column: 1 / -1; }
+/* A LONE TRAILING CHART SHOULD NOT SIT HALF-WIDTH BESIDE NOTHING. "Top feast
+   days" is conditional, so /viz renders three narrow cards when it is absent
+   and four when it is present: with three, the last one (Patent vs Close,
+   the densest chart on the page, two series) was drawn at about 290px with
+   290px of bare paper beside it and its year axis crammed. Parity does the
+   work: the two leading cards are full-width and take a row each, so a
+   narrow card at an odd child index is starting a row, and one that is also
+   the last child is alone on it. With the feast chart present the count is
+   even again and nothing spans. */
+.chart-grid > .chart-card:not(.wide):last-child:nth-child(odd) { grid-column: 1 / -1; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-3); }
+.chart-head h2 { margin: 0; font-size: var(--fs-18); }
+.chart-dl { font-size: var(--fs-14); font-variant-caps: small-caps; letter-spacing: 0.04em; }
+.chart-box { position: relative; height: 17rem; }
+.chart-box.tall { height: 22rem; }
+.chart-box.long { height: 34rem; }
+/* The caption under a plate: what it is counting, and what it is not. */
+.chart-note { font-size: var(--fs-14); color: var(--ink-muted); max-width: var(--w-text); margin: var(--s-2) 0 0; }
+/* When there is nothing to draw. "Top feast days" rendered as a blank var(--paper)
+   rectangle: no data, no message, no way to tell a broken chart from an empty
+   one. Anything that reports it has nothing now says so, and does not reserve
+   seventeen rems for an absence. */
+.chart-empty {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 5rem; height: 100%; padding: var(--s-4) var(--s-4); margin: 0;
+  color: var(--ink-muted); font-family: var(--font-text); font-style: italic;
+  font-size: var(--fs-16); line-height: 1.45;
+}
+.is-empty > canvas { display: none; }
+.chart-box.is-empty, .chart-box.tall.is-empty, .chart-box.long.is-empty { height: auto; }
+
+/* movement map + slider */
+.movement-wrap { position: relative; }
+.movement-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); margin-top: var(--s-3); }
+.movement-controls input[type="range"] { flex: 1 1 8rem; min-width: 0; }
+.movement-year { font-family: var(--font-text); font-size: var(--fs-26); min-width: 4rem; }
+
+/* ---- topic page --------------------------------------------------------- */
+.topic-hero { border-bottom: 1px solid var(--ink); padding-bottom: var(--s-6); margin-bottom: var(--s-6); }
+/* auto-fit, not a hard 1fr 1fr: the Summary grid can hold a single child, and a
+   fixed pair left it stranded in the left half with a column of nothing beside
+   it. With auto-fit a lone child takes the width and a pair still sits side by
+   side, so one rule serves both and the var(--s-16) override is no longer needed. */
+.topic-grid {
+  display: grid; gap: var(--s-8);
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+}
+.topic-section { margin: var(--s-8) 0; }
+.related-row { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* ---- the apparatus ------------------------------------------------------
+   A person page answers who this is and then shows the entries; what comes
+   after them is measurement and machine suggestion, and the reader is owed a
+   mark saying so. The same shape .flag-section already uses, in the hairline
+   colour rather than the ink one, so this reads as a seam and not as the end
+   of the page. */
+.apparatus { border-top: 1px solid var(--rule); margin-top: var(--s-12); padding-top: var(--s-4); }
+
+/* ---- help --------------------------------------------------------------- */
+.help-table td { vertical-align: top; }
+.help-table code, .prose code { background: var(--paper-sunk); padding: var(--s-1) var(--s-1); font-size: var(--fs-14); }
+
+/* ==== ported: misc + family timeline legend (old lines 812-860) ==== */
+/* ---- misc --------------------------------------------------------------- */
+.muted { color: var(--ink-muted); }
+.prose { max-width: var(--w-text); }
+.prose p, .prose li { font-size: var(--fs-18); }
+.prose blockquote { border-left: 2px solid var(--accent); margin-left: 0; padding-left: var(--s-4); font-family: var(--font-text); font-style: italic; }
+.lead { font-size: var(--fs-18); color: var(--ink-muted); max-width: var(--w-text); }
+.admin-tabs { display: flex; gap: var(--s-6); margin: var(--s-4) 0; }
+.tab-active { font-weight: 600; border-bottom: 1px solid var(--accent); }
+
+/* /admin/curate: the row a/j/k are about to act on (web/static/js/curate.js).
+   A left bar rather than a colour swap, so it never reads as a third
+   evidence tier next to the badge on the same row. */
+/* The left bar marks the row the keys act on; the RING still marks
+   where the keyboard is, which the bar cannot do because JS puts it
+   on the current row rather than the focused one. */
+.curate-row:focus { outline: none; }
+.curate-row:focus-visible { outline: 3px solid var(--link); outline-offset: -3px; }
+.curate-row.curate-current { background: var(--paper-sunk); }
+.curate-keys kbd,
+.curate-decide button kbd {
+  display: inline-block; font-family: var(--font-ui); font-size: var(--fs-14); line-height: 1;
+  border: 1px solid var(--rule-strong); border-bottom-width: 2px;
+  padding: var(--s-1) var(--s-1); margin-left: var(--s-2); background: var(--paper); color: var(--ink-muted);
+}
+/* Accept is a solid --ink button with light text (button, .btn above); the
+   surface-coloured key above would sit on it as a pale, near-illegible
+   smear, so on that one dark button the key is a light, translucent chip
+   instead. Reject is .btn-secondary (transparent, dark text, bordered) and
+   reads fine with the plain key above, so it is left alone. */
+.curate-decide button:not(.btn-secondary) kbd {
+  background: color-mix(in srgb, var(--paper) 20%, transparent); border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+  color: inherit; opacity: 0.9;
+}
+.thanks { max-width: var(--w-text); padding: var(--s-8) 0; }
+
+.people-matches { border-top: 1px solid var(--ink); padding-top: var(--s-3); margin: var(--s-4) 0 var(--s-6); }
+.people-matches .facet-h { margin: 0 0 var(--s-2); font-size: var(--fs-18); }
+.people-match-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-6); }
+.people-match-list + .facet-h { margin-block-start: var(--s-4); }
+
+/* NOTHING ANIMATES ON PAGE LOAD (R-86). `.reveal` faded the count strip of
+   /search, /topic, /coverage and /king up from below over 0.7s, so the figures
+   a reader came for were the last thing on the page to be readable. A port
+   fault had kept it dead until September, and once repaired it ran on every
+   load. Deleted with its keyframes; scripts/design_audit.py counts any
+   animation declared again. */
+
+/* ==== ported: responsive nav, touch targets, narrow tables, cards clickable, arm's length, reduced motion (old lines 861-978) ==== */
+/* ---- responsive nav ----------------------------------------------------- */
+/* 52rem, not a custom property: a var() is INVALID in a media condition
+   and a browser drops the whole block. The September port rewrote this
+   breakpoint on both of its uses, so the phone navigation (.nav-toggle
+   and the .main-nav dropdown) and the narrow-table horizontal scroll
+   have never once applied. Restored from the pre-port stylesheet, where
+   both read 52rem. Third instance of this port's damage, after var(1.1)
+   and var(--paper)-space. */
+@media (max-width: 899px) {
+  /* the only way into the navigation on a phone, so it gets a real target
+     rather than the 22px of ink it draws */
+  /* Top right, out of the flow. In the flex row it took a whole line to
+     itself between the title and the search box, which is 44px of a phone
+     screen spent on one 22px glyph; .header-inner is already positioned
+     here, so it can sit in the space beside the title that nothing uses. */
+  .nav-toggle { display: inline-flex; flex-direction: column; justify-content: center;
+    gap: 4px; background: none; border: 0; cursor: pointer;
+    position: absolute; top: 0; right: var(--gutter);
+    padding: var(--s-3); min-height: 2.75rem; min-width: 2.75rem; }
+  .nav-toggle::before { display: none; }
+  .nav-toggle span { width: 22px; height: 1px; background: var(--ink); display: block; }
+  .main-nav { position: absolute; top: 100%; right: 0; left: 0; background: var(--paper); border-bottom: 1px solid var(--ink); flex-direction: column; gap: 0; padding: var(--s-2) var(--s-8) var(--s-4); display: none; z-index: 30; }
+  /* `.open` is what site.js used to add and nothing renders it any more;
+     `:checked` is the mechanism, and it needs no JavaScript. Both are kept
+     so a scripted toggle added later does not have to move the rule. */
+  .main-nav.open,
+  .nav-open:checked ~ nav .main-nav { display: flex; }
+  /* the label is the visible control, so the hidden input's focus has to
+     show on it or a keyboard user cannot see where they are */
+  .nav-open:focus-visible + .nav-toggle {
+    outline: 3px solid var(--link); outline-offset: 2px;
+  }
+  .main-nav li { border-bottom: 1px solid var(--rule); }
+  .main-nav a { display: block; padding: var(--s-3) 0; }
+  .header-inner { position: relative; flex-wrap: wrap; }
+  /* The toggle is absolutely positioned, so it is not in the flow and the
+     masthead text would run under it. The eyebrow is the long line -- "Royal
+     record calendars, 1199 to 1509" -- and at 390px it ran 12px past the
+     toggle's left edge.
+
+     A MAX-WIDTH, not padding. .site-name is a flex item and sizes to its
+     content, so padding-right made the ITEM wider and the eyebrow still did
+     not wrap; capping the item is what makes the text break before the
+     toggle instead of under it. */
+  .site-name { max-width: calc(100% - 3.5rem); }
+  /* THE SEARCH BUTTON WAS UNDER THE MENU BUTTON, AND LOST. The nav toggle is
+     positioned against the top right of the masthead, and the masthead
+     search runs to the same right edge, so from 832px down to about 640px
+     they overlapped by 46x32px and the toggle was on top: measured with
+     elementFromPoint at 820px and 700px, a click on the dead centre of the
+     Search button landed on <label class="nav-toggle"> and opened the menu.
+     Every page, the whole tablet band. Below 600px the search already drops
+     to its own row and there was never a clash. Reserve the toggle's width,
+     the same way .site-name does just above. */
+  .mast-search { margin-right: 3.5rem; }
+}
+
+/* ---- touch targets ------------------------------------------------------
+   Measured on a 360px phone: the footer links stood 17px tall, the pagination
+   19px, the facet counts 20px, the "Kings" heading on a browse card 45 by 20
+   inside var(--s-6) of padding that behaved like dead space. WCAG 2.2 asks for
+   24px and a thumb wants more. One rule by role, so a new list of links
+   inherits the target instead of needing its own line; running-text links are
+   left alone, since stretching those would open holes in a paragraph. */
+@media (max-width: 899px) {
+  .footer-links a, .pagination a, .pagination .page-here, .facet-group a, .admin-tabs a, .subnav a, .mini-list a, .people-match-list a, .king-list a, .browse-cards li > a, .help-toc a, .footer-links li, .related-row .btn {
+    display: inline-flex; align-items: center; min-height: 2.75rem;
+  }
+  /* a page number is one character wide, so height alone is not a target */
+  .pagination a, .pagination .page-here { padding: 0 var(--s-3); }
+  /* dense lists of dated links: padding on an INLINE link grows the target
+     without moving a pixel of the layout around it */
+  .roster-more a, .focus-link, .export-link, .authority-list a, .link-quiet, .source-line a, .roster-what > a, .breadcrumb a { padding: var(--s-1) 0; }
+  /* The checkbox is sized once, in the base rules, and it was sized twice:
+     this line set 1.4rem, which is 22.4px, in the very block whose comment
+     above asks for 24. Being later in the file it won, so every checkbox on
+     a phone was 1.6px under the floor this block exists to clear, and
+     raising the base rule alone changed nothing. One rule now. */
+  /* labels that carry meaning, not decoration: 10px of uppercase is not a
+     label a reader can take in on a phone */
+  .badge, .type-tag, .item .item-type { font-size: var(--fs-14); }
+  /* An 18rem tooltip hung off an 18px icon runs past the edge of a phone.
+     Capping the width was not enough: the tip is centred on its icon, so
+     half of it sits to the icon's right, and an icon near the right margin
+     still pushed the page sideways. The itinerary page scrolled 53px at
+     320 and 16px at 375, over a tip that is invisible until you touch it,
+     because a `visibility: hidden` box still counts towards scroll width.
+
+     On a phone it stops being a tooltip and becomes a sheet along the
+     bottom: pinned to the viewport, a gutter in from each edge. `fixed`
+     elements are outside the scrollable area altogether, so this cannot
+     widen the page whatever the icon's position. The hover and focus rule
+     has to be restated here, or the base one puts the centring transform
+     back. */
+  .help-q .tip {
+    position: fixed; inset: auto var(--s-4) var(--s-4) var(--s-4);
+    width: auto; max-width: none; transform: translateY(8px);
+  }
+  .help-q:hover .tip, .help-q:focus-visible .tip { transform: translateY(0); }
+  /* a disclosure triangle is a control, and its whole line should answer */
+  details > summary { padding: var(--s-2) 0; }
+  .facsimile > summary, details.trace > summary { padding: var(--s-3) 0; }
+  /* inside a table the row sets the rhythm, so the CELL takes the height and
+     the whole cell answers the tap */
+  .data-table th, .data-table td { padding-top: var(--s-3); padding-bottom: var(--s-3); }
+  /* a 0.9rem strip is not something a finger can land on */
+  .cov-bar { height: 1.6rem; }
+  .cov-years { height: 2rem; }
+}
+
+/* ---- tables on a narrow screen ------------------------------------------
+   A seven-column table in 296px of usable width leaves about 17px a column
+   once the cell padding is paid for, and every word breaks to one letter a
+   line. Below the tablet breakpoint the columns keep a readable floor and the
+   table scrolls sideways instead, with the right edge shaded so it is clear
+   there is more of it. Set on .data-table itself, not on a wrapper, so every
+   table on the site inherits it without a template change. Two-column tables
+   are unaffected: the floor is a minimum, not a width. */
+/* 52rem, not a custom property: a var() is INVALID in a media condition
+   and a browser drops the whole block. The September port rewrote this
+   breakpoint on both of its uses, so the phone navigation (.nav-toggle
+   and the .main-nav dropdown) and the narrow-table horizontal scroll
+   have never once applied. Restored from the pre-port stylesheet, where
+   both read 52rem. Third instance of this port's damage, after var(1.1)
+   and var(--paper)-space. */
+@media (max-width: 899px) {
+  /* EVERY TABLE, not just the classed one. Measured 2026-09-22 at a 390px
+     viewport: /people ran 721px wide, /families 560px, /places 511px,
+     /coverage 465px, and `scrollWidth` stayed at 390 -- so the right-hand
+     columns were CLIPPED, not scrollable, on the site's main index pages.
+     The cause was this selector: `.data-table` gets the treatment below and
+     a bare `<table>` got nothing, and those pages use a bare table. Fourteen
+     of the 42 page types carry a table and eleven of them are four columns
+     or wider. */
+  /* THE CUE WAS ALWAYS ON, SO IT SAID NOTHING. Every table carried the
+     right-edge fade whether or not there was anything past the edge, which
+     makes it decoration: a reader cannot tell the table that scrolls from
+     the one that ends there, which is the whole question a cue exists to
+     answer. (The same fault as a confidence badge nine rows in ten wear.)
+
+     Two layers do it in CSS alone. The COVER is `local`, so it scrolls with
+     the content; the SHADOW is `scroll`, so it stays pinned to the element.
+     At the right-hand end the cover has arrived over the shadow and hides
+     it; anywhere else the cover has scrolled out of view and the shadow
+     shows. So the fade now means "there is more this way" and its absence
+     means "this is the end". Slightly wider and darker than before as well,
+     because 1.1rem of 16% ink was being read as a page edge. */
+  table {
+    display: block; overflow-x: auto; max-width: 100%;
+    /* LONGHANDS, NOT THE SHORTHAND. `background:` on a selector that can
+       match a table is banned here and
+       web/tests/test_a_shorthand_does_not_erase_the_scroll_shade.py enforces
+       it: the shorthand resets background-image, which is how this very
+       shade was erased for weeks without anyone seeing it. The two layers
+       below are comma-separated longhands and say what they mean. */
+    background-color: var(--paper);
+    background-image: linear-gradient(to left, var(--paper), var(--paper)),
+      linear-gradient(to left,
+        color-mix(in srgb, var(--ink) 24%, transparent), transparent);
+    background-repeat: no-repeat, no-repeat;
+    background-position: right center, right center;
+    background-size: 1.5rem 100%, 1.5rem 100%;
+    background-attachment: local, scroll;
+  }
+  table > caption { display: block; text-align: left; }
+  /* 0.66rem uppercase with letter-spacing is 10px of shouting on a phone */
+  table thead th { font-size: var(--fs-14); letter-spacing: 0.04em; }
+  /* the cell has the height; give the link inside it some of that height too,
+     so the tap target is not the 17px word alone */
+  table th > a, table td > a { display: inline-block; padding: var(--s-1) 0; }
+  table th, table td { min-width: 6.5rem; }
+  table thead th:first-child,
+  table tbody th:first-child { min-width: 9rem; }
+  /* Two exceptions, both because they solve the same problem another way.
+     A prose table on the help pages reads better WRAPPED than scrolled, and
+     .fam-table drops its less useful columns at 899px and 599px rather than
+     scrolling, so giving it a scrollbar as well would be two answers to one
+     question. */
+  /* A SENTENCE NEEDS MORE THAN THE FLOOR. 6.5rem is right for a count or a
+     date and wrong for "2 awaiting processing · 5 another site's
+     transcription", which at 113px came out about fourteen characters a line
+     and 141px tall on /coverage. The table scrolls, so a wider column costs
+     scroll distance and nothing else. */
+  table td.col-notyet, table th.col-notyet { min-width: 13rem; }
+  /* AN INDEX ON A PHONE IS A LIST, NOT A TABLE.
+
+     /glossary got this first. Four columns -- Act, What it is, Entries,
+     Years -- are 639px of content in a 358px scroller, so at rest a reader
+     saw the term and a cut sentence, and the two number columns not at all.
+     Widening the definition column was the previous attempt: it moved the
+     cut off the Entries number, where "5,412" had been showing as "54", and
+     into prose, but pushed Entries and Years off the scroller entirely.
+     Trading a cut number for two invisible columns is not a fix.
+
+     The same fault, measured, on the two larger indexes: /people is six
+     columns and 721px, /places four and 511px, both in 358px. On each the
+     column a reader is there for -- Entries -- is the one off screen.
+
+     ONE TREATMENT, NOT THREE. The register's rule for this is that three
+     pages must not answer the same question three ways, and there were two
+     answers already (glossary stacked, the others scrolled). So the rules
+     below are keyed on `.index-stack` and every index table carries it;
+     `.glossary2` no longer has private ones.
+
+     THE LABEL COMES FROM THE MARKUP, via `data-label` and attr(), so adding
+     a column to a template cannot leave a stacked cell unnamed -- "54" and
+     "1221 to 1427" alone on a line say nothing, and a per-column CSS rule
+     is a thing to forget. Short facts run together on ONE line under the
+     name, separated by a middot: a row of six on its own line each is 360
+     lines of /people and 800 of /places, which is a different way of being
+     unreadable. Prose keeps its own line (`.stack-prose`), because a
+     definition is not a fact to scan.
+
+     An empty cell is removed rather than printed as a bare label: /places
+     has places with no county, and "County:" followed by nothing is worse
+     than silence. */
+  .index-stack,
+  .index-stack tbody,
+  .index-stack tr,
+  .index-stack th,
+  .index-stack td { display: block; width: auto; min-width: 0; }
+  .index-stack { background-image: none; }
+  /* the header row names columns that no longer sit side by side; each cell
+     that needs a name now carries its own, from data-label */
+  .index-stack thead { display: none; }
+  .index-stack tbody tr {
+    padding: var(--s-2) 0; border-bottom: 1px solid var(--rule); }
+  .index-stack th[scope="row"] { padding: 0 0 0.15rem; }
+  .index-stack td { padding: 0; border: 0; }
+  .index-stack td.stack-prose { padding: 0 0 0.15rem; }
+  /* On the line's baseline, at its leading: `.data-table td` sets
+     vertical-align: top, which a cell gone inline still obeys, and `.n` sets
+     line-height: 1, so "Attested: 15" on /people/connections sat above the
+     figures beside it. */
+  .index-stack td[data-label] {
+    display: inline; text-align: left; vertical-align: baseline; line-height: inherit;
+    color: var(--ink-muted); font-size: var(--fs-14); }
+  .index-stack td[data-label]::before { content: attr(data-label) ": "; }
+  /* SEPARATED BY SPACE, NOT BY A CHARACTER. A middot between cells has to
+     be attached to one of them, and CSS cannot say "preceded by a VISIBLE
+     sibling": with `td ~ td::before` the first cell after a hidden one
+     inherits a leading middot, which is exactly the case /places produces
+     on every place with no county. A margin cannot be orphaned; the worst a
+     hidden neighbour costs is a few pixels of indent.
+
+     BETWEEN the cells, not after the last one. As margin-right it was on
+     the trailing cell too, and that margin sits past the end of the line:
+     /people measured 364px in a 358px scroller, one row over, for a gap
+     after the final figure that nothing follows. */
+  .index-stack td[data-label] + td[data-label] { margin-left: 0.85em; }
+  /* A STACKED LIST MUST NEVER NEED SIDEWAYS SCROLL, whatever is in it. The
+     point of stacking is that nothing is off screen; a single unbreakable
+     run -- an OCR'd name with no spaces, a long family label -- would put
+     the scroller back and undo it for that row only, which is the hardest
+     kind of fault to see. */
+  .index-stack th[scope="row"],
+  .index-stack td { overflow-wrap: anywhere; }
+  /* nothing to say, so say nothing: no bare "County:" on a place that has
+     none. :empty is exact -- these cells are written with no whitespace for
+     that reason, and a cell holding only a space would still print. */
+  .index-stack td[data-label]:empty { display: none; }
+  .help-table th, .help-table td,
+  .fam-table th, .fam-table td { min-width: 0; }
+  .help-table, .fam-table { display: table; background-image: none; }
+}
+
+/* The line on a tag page where stated evidence stops and page proximity
+   begins. Quiet: it is a change of footing, not a warning, and the entries
+   below it are kept because page proximity IS evidence about the page. */
+.tag-divider {
+  border-top: 1px solid var(--rule-strong);
+  margin: var(--s-6) 0 var(--s-3); padding-top: var(--s-3);
+  max-width: var(--w-text);
+}
+.result--unsaid .snippet a { color: var(--ink-muted); }
+
+/* A YEAR SPAN IS ONE DATUM AND MUST NOT BREAK IN HALF.
+   Measured 2026-09-23: "1199 to 1508" needs 95px of text and 24px of cell
+   padding, 119px, and the narrow-screen floor below gives cells 6.5rem =
+   104px. So it wrapped to two lines on every row of /families (60 of 60),
+   /people/connections (50), /kings (13) and /glossary (40 of 40, and that
+   one wraps at 1280 too, in an 89px column).
+
+   Not by raising the floor, which would widen every short column on every
+   scrolling table by 16px to fix four. These cells are already marked:
+   .fam-years on /families and /glossary, .mono on /people/connections --
+   which had no rule at all and holds nothing longer than twelve characters
+   -- and /kings' cell is given .mono here to match. A column whose content
+   cannot break simply grows to fit it. /office/mayor-of-london already got
+   this right and wrapped none of its 53. */
+.fam-years, .mono { white-space: nowrap; }
+
+/* ---- a card is clickable as a card --------------------------------------
+   These rows already lift and shade on hover, which promises the whole tile
+   is the target; only the heading was. The row's one link stretches to cover
+   it, so the destination and the link count are unchanged and the promise is
+   kept. */
+.browse-cards li, .king-list li { position: relative; }
+.browse-cards li > a::after, .king-list li > a::after {
+  content: ""; position: absolute; inset: 0;
+}
+/* anything else in the tile has to sit above the stretched hit area */
+.king-list li:hover { background: var(--paper); }
+
+
+/* ---- reduced motion ----------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .main-nav a::after { display: none; }
+}
+
+/* ==== ported: itinerary, about, subnav, network labels, compare picker (old lines 979-1073) ==== */
+/* Itinerary statistics page */
+.itin-reigns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: var(--s-4); }
+.itin-reign-col h3 { margin: 0 0 var(--s-2); font-size: var(--fs-18); }
+.map-box { border: 1px solid var(--rule); background: var(--paper); }
+.map-wrap { position: relative; }
+.map-watermark { position: absolute; right: var(--s-3); bottom: var(--s-3); z-index: 5;
+  background: color-mix(in srgb, var(--paper) 78%, transparent); padding: var(--s-1) var(--s-2);
+  pointer-events: none; }
+/* On a map the foot is MapLibre's attribution, which at 390 runs the whole
+   width in two lines, and ran under the imprint ("Reading the Rolls,
+   Creagh" over "OpenStreetMap contributors"). The imprint takes the top
+   left there, the one corner no map that carries it gives a control (the
+   zoom buttons are top right). */
+.maplibregl-map + .map-watermark { top: var(--s-3); bottom: auto; right: auto; left: var(--s-3); }
+/* The gap between two controls has to be wider than the gap inside one. The
+   rule that stood lower down set 8px between them and the input's margin plus
+   the space in the markup set 12px inside each, so a row of overlays read as
+   label, box, label, box, and each box seemed to belong to the word before it. */
+.itin-controls { display: flex; align-items: center; gap: var(--s-1) var(--s-4); flex-wrap: wrap; margin: var(--s-3) 0 var(--s-2); }
+.itin-controls .btn { font-size: var(--fs-14); padding: var(--s-1) var(--s-2); cursor: pointer; }
+.itin-label { font-variant-numeric: tabular-nums; }
+
+/* The journey: map beside a dated strip of stops. Only two labels are ever on
+   the map at once (the stop being read and the one before it), which is why
+   this needs no collision handling. */
+.journey-grid { display: grid; gap: var(--s-4);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 899px) { .journey-grid { grid-template-columns: 1fr; } }
+.journey-now { font-size: var(--fs-16); margin: var(--s-2) 0 var(--s-3); line-height: 1.45; }
+.j-now-count { font-variant-numeric: tabular-nums; color: var(--ink-muted);
+  font-size: var(--fs-14); font-variant-caps: small-caps; letter-spacing: 0.04em;
+  margin-right: var(--s-2); }
+.j-now-place { font-weight: 600; }
+.j-now-when { font-variant-numeric: tabular-nums; }
+.j-now-meta { color: var(--ink-muted); }
+.journey-strip { border: 1px solid var(--rule); background: var(--paper); padding: var(--s-3) var(--s-3); }
+.journey-stops { list-style: none; margin: 0; padding: 0;
+  max-height: 26rem; overflow-y: auto; }
+.j-stop:last-child { border-bottom: 0; }
+.j-row { display: block; width: 100%; text-align: left; cursor: pointer;
+  background: none; border: 0; border-left: 3px solid transparent;
+  padding: var(--s-2) var(--s-2); font: inherit; font-size: var(--fs-14); color: inherit; }
+.j-row:hover { background: var(--paper-sunk); }
+.j-stop.on .j-row { border-left-color: var(--accent);
+  background: var(--paper-sunk); }
+.j-when { display: block; font-variant-numeric: tabular-nums;
+  color: var(--ink-muted); font-size: var(--fs-14); }
+.j-where { font-weight: 600; }
+.j-what { color: var(--ink-muted); }
+.j-flag { display: inline-block; margin-left: var(--s-1); padding: 0 var(--s-1);
+  font-size: var(--fs-14); border: 1px solid var(--rule-strong);
+  background: var(--paper-sunk); color: var(--ink); border-radius: var(--radius); }
+.j-flag-warn { background: var(--evidence-inferred-bg); border-color: var(--evidence-inferred);
+  color: var(--evidence-inferred); }
+/* map markers: a dot with a label that always sits above it */
+.j-mark { display: flex; flex-direction: column; align-items: center;
+  pointer-events: none; }
+.j-mark-label { order: -1; white-space: nowrap; margin-bottom: var(--s-1);
+  font: 400 var(--fs-14)/1.2 var(--font-ui); color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 93%, transparent); border: 1px solid var(--rule);
+  padding: var(--s-1) var(--s-1); }
+.j-mark-sub { color: var(--ink-muted); }
+.j-mark-dot { width: .7rem; height: .7rem; border-radius: var(--radius);
+  background: var(--accent); border: 2px solid var(--paper); }
+.j-mark-prev { opacity: .72; }
+.j-mark-prev .j-mark-dot { background: var(--ink-muted); width: .5rem; height: .5rem; }
+.j-mark-prev .j-mark-label { color: var(--ink-muted); }
+
+/* Itinerary v4: attribution, caveats, moves explorer */
+.attribution { font-size: var(--fs-16); color: var(--ink-muted); max-width: var(--w-text); margin: calc(-1 * var(--s-1)) 0 var(--s-4); font-style: italic; }
+.data-warn { font-size: var(--fs-14); color: var(--evidence-uncertain); margin: var(--s-2) 0 0; }
+.moves-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); }
+@media (max-width: 40rem) { .moves-grid { grid-template-columns: 1fr; } }
+
+/* About: author card */
+
+/* People/Families subnav + obfuscated-email fallback */
+.subnav { font-size: var(--fs-16); margin: calc(-1 * var(--s-1)) 0 var(--s-4); color: var(--ink-muted); }
+.email-obf { white-space: nowrap; }
+
+/* Network map place labels (HTML markers) */
+.net-label { font: 600 var(--fs-14)/1.2 var(--font-ui); color: var(--ink); white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-1px);
+  /* a paper halo, as the graph's names have (text-outline in
+     network_graph.js): a name set over the south-east's dots was ink on ink */
+  text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper); }
+.net-label.sel { font-size: var(--fs-14); color: var(--accent); }
+/* a name that would print over a busier one waits for the reader to zoom in
+   (itinerary.js, declutter) */
+.net-label.is-crowded { visibility: hidden; }
+
+/* Compare picker bar on the People directory */
+.compare-bar { position: sticky; top: 0; z-index: 20; display: flex; gap: var(--s-3);
+  align-items: center; background: var(--paper); border: 1px solid var(--rule); padding: var(--s-2) var(--s-3); margin: var(--s-2) 0; border-radius: var(--radius); }
+.compare-bar .btn-small { padding: var(--s-1) var(--s-3); min-height: 2.1rem; }
+.compare-bar[hidden] { display: none; }  /* [hidden] must beat display:flex */
+
+/* ==== ported: disclosures, fold, conflation, contents, coverage bands, roster (old lines 1074-1282) ==== */
+/* DISCLOSURES. Three jobs, one marker, so opening something always looks the
+   same wherever a reader meets it. The shared rules are written once here and
+   each class adds only what is its own. */
+/* NOTHING A FOLD REVEALS MAY BE LOUDER THAN THE TEXT THAT REVEALED IT.
+   "the dropdown for entries has their year names as too large ... generally
+   weird when the thing in the dropdown has lareger/more space than the
+   existing text. i've raised this like 20 times. please fix."
+
+   Twenty times, because it was fixed one template at a time and nothing could
+   notice the next one. This is the cap, written once, and it works by
+   REDEFINING THE SCALE inside a disclosure body rather than by out-specifying
+   anybody: a rule that asks for --fs-16 or --fs-18 in here is handed --fs-14,
+   the size every summary on this site is set at. So .mini-list (--fs-16) and
+   .roster-when (--fs-18), which shout today, come down without being named,
+   and a template added next month cannot reintroduce the fault by forgetting.
+   --fs-14 is untouched, so a badge stays quieter than its row.
+
+   web/tests/test_a_fold_never_shouts.py checks the RENDERED page against
+   this, because the offending rules are not written under a disclosure -- they
+   are global rules that meet one through the cascade, and the only place the
+   two meet is the page.
+
+   THE TWENTY-FIRST TIME. Redefining a token only reaches a rule that asks for
+   one, and a plain <p> asks for nothing: it inherits the body's 18px as a
+   computed length, so the token cap never touched it. Measured 2026-11-01
+   with every fold opened, 98 folds across 47 pages: 12 on /place, /county and
+   /itinerary revealed 18px prose under a 14px summary, which is the complaint
+   word for word, and all 12 passed the test named above because it reads
+   classes. So the disclosure itself sets the size, and every summary sets its
+   own (`details > summary`, below it). scripts/shots.py now reports any fold
+   whose contents out-size its summary, measured in the browser. */
+details { font-size: var(--fs-14); }
+details > *:not(summary) {
+  --fs-16: var(--fs-14);
+  --fs-18: var(--fs-14);
+  --fs-26: var(--fs-14);
+  --fs-40: var(--fs-14);   /* --fs-21/34/52 retired at ea4669b; --fs-40 is new */
+}
+
+details.trace > summary, details.rel-src > summary, details.fold > summary,
+details.more > summary {
+  cursor: pointer; list-style: none; }
+details.trace > summary::-webkit-details-marker,
+details.rel-src > summary::-webkit-details-marker,
+details.fold > summary::-webkit-details-marker,
+details.more > summary::-webkit-details-marker { display: none; }
+details.trace > summary::before, details.rel-src > summary::before,
+details.fold > summary::before, details.more > summary::before {
+  content: "▸ "; color: var(--ink-muted); font-size: var(--fs-14); }
+details.trace[open] > summary::before, details.rel-src[open] > summary::before,
+details.fold[open] > summary::before, details.more[open] > summary::before {
+  content: "▾ "; }
+
+/* "AND N MORE", the fourth disclosure, and until now the one nobody had
+   written down: three copies of an inline <details> carrying their own
+   display, cursor, colour and size in a style attribute, so the tail of a
+   spellings list came back in a different face from the head of it. That is
+   what the owner is pointing at with "each line has like different font/size
+   (why??)" and "when you click down or on more we want everything formatted
+   nicely not weird". It holds short dot-separated runs, so it stays inline
+   open or shut; a LIST behind a click is details.fold or details.rel-src. */
+details.more, details.more > summary { display: inline; }
+details.more > summary { color: var(--ink-muted); }
+details.more[open] > summary::after { content: " "; }
+
+/* Traceability disclosures: evidence is one click away, never a wall of text.
+   The summary line is the claim; the body is the trail (indexes, registers,
+   histograms). Left border colour carries the evidence level. */
+details.trace { border-left: 3px solid var(--rule); padding: var(--s-1) var(--s-3);
+  margin: var(--s-3) 0; }
+
+/* The entries a relationship was read from. It sits inline at the end of a
+   list item, so it must not take a line of its own until it is opened.
+
+   OPEN, IT GOES FULL WIDTH. This is the "weird right hand column thing for
+   the entries": an inline-block shrink-to-fits, so a disclosure sitting at
+   the end of a line opened its list inside whatever width was left over --
+   twelve entries poured down a two-inch gutter on the right of the page.
+   Closed it is still inline; open it is a block, and the list it holds is set
+   to the same scale and the same hairline as every other quoted list here,
+   which is the rule for anything behind a click. */
+details.rel-src { display: inline-block; vertical-align: baseline; }
+details.rel-src[open] { display: block; margin: var(--s-1) 0 var(--s-1); }
+details.rel-src > summary {
+  color: var(--ink-muted); font-variant-numeric: tabular-nums; font-size: var(--fs-14); }
+details.rel-src[open] > ul {
+  margin: var(--s-1) 0 var(--s-1); padding: 0 0 0 var(--s-3);
+  border-left: 1px solid var(--rule); font-size: var(--fs-14); line-height: 1.45; }
+
+/* A FOLD: apparatus a page has to carry but nobody has to read. The summary
+   line states what is inside it AND its real count, so a reader can decide
+   without opening it, and everything inside stays on the page, in the markup,
+   findable and printable. This is the site's one answer to "don't display
+   EVERYTHING if not needed": nothing is deleted, the first screen is what a
+   newcomer needs. */
+details.fold { margin: var(--s-2) 0; }
+details.fold > summary { color: var(--ink-muted); font-size: var(--fs-14); max-width: var(--w-text); }
+details.fold[open] > summary { margin-bottom: var(--s-2); }
+
+/* The one caveat that decides what a person record IS. Never behind a click:
+   a reader who does not open it reads a conflation as a biography.
+   NOT A BOX. "i feel the top part should just be seen as normal - no var(--paper)
+   box, don't have the weird highlight we have, etc (no particular difference
+   between this & the titles stuff)". It was a filled panel with 3px of alarm
+   down its side, so the most important thing on the page read as an aside
+   pasted over it. It is set as a section now, like the offices below it; the
+   heading carries the warning in words, which is where a warning belongs.
+
+   AND NO SIDE RULE. "we don't need the side line thing for this -- these
+   (death, kids etc) are all proper sections". The left rule was the last of
+   the panel: an aside's mark, hung down the side of something that is not an
+   aside. It is a section, headed and separated like every other one here. */
+.conflation { margin: var(--s-3) 0 var(--s-4); max-width: var(--w-text); }
+.conflation h2 { font-size: var(--fs-18); margin: 0 0 var(--s-1); }
+.conflation p { font-size: var(--fs-14); color: var(--ink-muted); margin: var(--s-1) 0; }
+.conflation .mini-list { margin: var(--s-2) 0; }
+
+/* On-page contents for the long reference pages */
+.help-toc ol { margin: 0; padding-left: var(--s-4); columns: 2; column-gap: var(--s-8); }
+.help-toc li { margin: var(--s-1) 0; break-inside: avoid; font-size: var(--fs-16); }
+@media (max-width: 40rem) { .help-toc ol { columns: 1; } }
+
+/* Reign coverage: processed against what exists */
+.cov-bar { display: flex; height: .9rem; border: 1px solid var(--rule-strong);
+  background: var(--paper); overflow: hidden; max-width: 46rem; }
+.cov-seg { display: block; height: 100%; }
+/* A band that holds entries leads to them and has to look like it does. Its
+   WIDTH cannot be padded: this bar's contract is one year per unit of width,
+   so a minimum would make a single year look like five. The hit area grows
+   instead, 3px past each end, which costs no layout and lets a near miss land
+   on the run rather than in the gap beside it. */
+a.cov-seg { position: relative; cursor: pointer;
+  transition: opacity var(--motion) ease-out, transform var(--motion) ease-out; }
+a.cov-seg::after { content: ""; position: absolute;
+  top: 0; bottom: 0; left: -3px; right: -3px; }
+/* THE END SEGMENTS DO NOT REACH PAST THE BAR. The extension above is 3px of
+   invisible tap area each side, and on the last segment those 3px fall
+   outside .cov-bar, which is overflow:hidden -- so they are clipped and the
+   target never existed, while the bar reported 3px more content than it had
+   at every width. That measured as a clipped element on /coverage in every
+   screenshot pass. Nothing visible was being lost and nothing tappable was
+   being gained; saying so here is cheaper than explaining the phantom
+   again. */
+a.cov-seg:first-child::after { left: 0; }
+a.cov-seg:last-child::after { right: 0; }
+a.cov-seg:hover { filter: brightness(1.35); }
+/* The keyboard state keeps the ring. Brightness alone said nothing:
+   it is the same signal as hover, so a keyboard user could not tell
+   where they were, and a 35% lift is not a 3:1 indicator. */
+a.cov-seg:focus-visible { filter: brightness(1.35); outline: 3px solid var(--link); outline-offset: 2px; }
+.cov-key { display: inline-block; width: .7rem; height: .7rem; margin-right: var(--s-1);
+  border: 1px solid var(--rule-strong); vertical-align: baseline; }
+.cov-done { background: var(--evidence-exact); }
+.cov-none { background: var(--paper-sunk); }
+/* One year per unit of width: a gap looks as wide as the years it swallows. */
+.cov-years { height: 1.3rem; max-width: none; }
+.cov-years .cov-none { background: repeating-linear-gradient(90deg,
+  var(--paper-sunk), var(--paper-sunk) 2px, var(--paper) 2px, var(--paper) 4px); }
+
+/* the source link is provenance, kept small and quiet */
+.source-line { margin: var(--s-3) 0 0; font-size: var(--fs-14); }
+
+/* Candidate identities: the name leads, the machinery (qid, source) trails. */
+.authority-list li { line-height: 1.45; }
+.authority-list .muted { margin-left: var(--s-1); }
+
+/* ---- THE DATED ROSTER ----------------------------------------------------
+   A list whose subject is WHEN: an office's holders, a person's offices, the
+   names a woman was enrolled under.
+
+   This was a bar chart on a shared axis, then a three-column ruled strip, and
+   the owner rejected both ("the bars just look bad", "i still don't like the
+   graph STYLE for this"). The second one still read as a plot because it kept
+   the axis's furniture: a ruled gutter, fixed tracks, a right-aligned column
+   of counts.
+
+   What it is now is the printed calendars' own convention, a MARGINAL DATE:
+   the date hangs in the left margin in the display face with tabular figures,
+   the sentence about it is set beside it as text, and there is nothing else.
+   No column rules, no row rules, no stripes, no track. Costs no new colour and
+   no new type size: the serif, the body sans and --ink-muted are already here.
+
+   TWO SLOTS, not one run-on. The row used to be fragments joined by full
+   stops, and rendered "Widowed by 1316 (Order at Westminster). husband Andrew
+   de Saukevill. exact 21 entries" -- a lowercase word after a full stop, a
+   confidence word with nothing to attach to, and a count with no separation.
+   The claim takes the first line and the apparatus (who, how many, how sure)
+   takes the second, quieter, so one thing leads. */
+.roster { list-style: none; margin: var(--s-2) 0 var(--s-2); padding: 0; }
+.roster > li { margin: 0 0 var(--s-3); }
+/* A two-column grid, not a hanging indent. text-indent: -8.5rem aligned the
+   wrap correctly and then collapsed to nothing at the 40rem breakpoint, where
+   `padding-left: 0` left the date and the sentence running together. The grid drops one column at that breakpoint instead, which is the same layout the margin was imitating and needs no second set of rules to undo. */ .roster-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr);
+  align-items: baseline; column-gap: var(--s-4); row-gap: var(--s-1); }
+.roster-when {
+  font-family: var(--font-text); font-size: var(--fs-18);
+  font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap;
+}
+.roster-what { grid-column: 2; }
+.roster-n { color: var(--ink-muted); font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The apparatus line: under the claim, in the text column, one step down and
+   muted so it cannot be mistaken for the row itself. */
+.roster-note { grid-column: 2; font-size: var(--fs-14); color: var(--ink-muted); }
+.roster-note a { color: var(--ink-muted); }
+.roster-note a:hover { color: var(--ink); }
+/* Whatever a row wants to hang under itself (an office holder's sample
+   entries) sits in the text column, under the words rather than under the
+   date, marked by the same hairline every quoted list on the site uses. */
+.roster-more { list-style: none; margin: var(--s-1) 0 var(--s-2); padding: 0 0 0 var(--s-3);
+  margin-left: var(--s-16); border-left: 1px solid var(--rule); font-size: var(--fs-14);
+  line-height: 1.45; }
+.roster-more li { margin: var(--s-1) 0; }
+@media (max-width: 40rem) {
+  /* No margin wide enough to hang a date in: the grid drops to one column, so
+     the date takes its own line and keeps the display face. Everything that
+     was placed in column 2 has to be released, or it lands in a column that
+     no longer exists and the row renders empty. */
+  .roster-row { grid-template-columns: minmax(0, 1fr); }
+  .roster-what, .roster-note { grid-column: 1; }
+  .roster-more { padding-left: var(--s-3); margin-left: 0; }
+}
+
+/* ==== ported: lifetime bar, life chart, timebar, timeline index, person head (old lines 1283-1704) ==== */
+/* ---- THE LIFETIME BAR ----------------------------------------------------
+   THE ONE PLACE A SPAN IS DRAWN on this site. The owner asked for it back
+   ("why did we get rid of the lifetime bar thing? i liked that") and named
+   what was actually wrong with the earlier attempts in the same breath ("just
+   not the other couple times we gave the same thing"): the objection was to
+   the same fact drawn three and four times over, not to the drawing.
+
+   So it is drawn ONCE, per record, and everything else that pictured the same
+   years is gone (see the `lifetimes` macro for the list).
+
+   Scaled to the CORPUS, not to the record. Scaled to the record every person
+   fills the strip end to end and the picture says nothing; against the reigns
+   this corpus actually holds (analytics.reign_span, derived from the monarchs
+   table, so a corpus that gains a reign widens it by itself) a segment says
+   where in the rolls this person sits, which is true of a one-band record as
+   much as of a seven-band one. The gaps between segments are the silences the
+   conflation warning measures in words.
+
+   IT CARRIES EVERYTHING DATED, not just the spans: the bounds that cut the
+   record into lives, the offices, the kin. "maybe bring the timeline
+   appearance thing!!! not just listing years". Two men called Andrew, a
+   husband and a son, are two rows that read as a duplicate in a list and are
+   plainly two men when they sit forty years apart on a line, so the picture
+   does the disambiguating that no wording can.
+
+   Marks are laid in lanes by the macro so none overprints another, and they
+   all look alike deliberately: each is "a thing the rolls say, here", which
+   is why the bar needs no legend. Hovering or following one names it. */
+.lifebar { position: relative; height: .7rem; margin: var(--s-1) 0 var(--s-1);
+  background: var(--paper-sunk); border: 1px solid var(--rule); }
+
+/* ---- THE LIFE CHART -----------------------------------------------------
+   "when we do the timeline i want it large and clickable (so you can see the
+   different birth/death etc events)" and "just generally ugly --> i want to
+   be able to click+hover and i want it to fit nicely on the page".
+
+   It was a 9px strip with its events packed into four lanes as 3px ticks that
+   could only be named by hovering one, and only by a mouse. Each event is now
+   a ROW: the claim in the margin, the years drawn beside it, the exact span at
+   the end. That is the same marginal-label setting as the roster, the offices
+   and the family timeline, so the page has one shape and not four.
+
+   NO LEGEND. The row says "Dead by 1326" in words, so nothing is memorised.
+   Colour reinforces the kind; it never carries it alone. */
+.lifechart { margin: var(--s-2) 0 var(--s-3); }
+.lifechart-marks { list-style: none; margin: var(--s-2) 0 var(--s-1); padding: 0; }
+.lifechart-marks > li { margin: 0; }
+/* THE ROW IS THE LINK: a real anchor, in the tab order, with its own name, so
+   this works on a keyboard and with scripting off -- which is why the chart is
+   built from the document rather than from the canvas the network maps use. */
+.lifemark-row { display: grid; align-items: baseline; column-gap: var(--s-3);
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
+  padding: var(--s-1) var(--s-2); margin: 0 calc(-1 * var(--s-2));
+  text-decoration: none; color: var(--ink); }
+.lifemark-row:hover, .lifemark-row:focus-visible { background: var(--paper-sunk); }
+.lifemark-when { line-height: 1.45; }
+.lifemark-years { font-size: var(--fs-14); color: var(--ink-muted); text-align: right;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* THE ONE DRAWING: a line per year, across the record's own span.
+   "a super large, quite in depth person timeline with a line for each year, as
+   I hover on different relationships eg. wife of XX etc they should be
+   colored". Every year gets a line whether it holds anything or not, which is
+   what makes a twenty-year silence visible; the ink is how much that year
+   holds. flex with equal-grow keeps the years evenly spaced at any width
+   without a percentage per line. */
+/* Lit by the row a reader is on. The colour is the accent the marriage bars
+   used, so the page keeps one highlight rather than one per kind of event. */
+/* ONE SECTION PER KIND OF FACT. "you organise these by: marriages, kids,
+   relations, death etc -- each is a section". The rows above were one run
+   sorted by year, so a marriage, a justiciarship, a death bound and four
+   fatherhoods interleaved: every row true, the whole unreadable as a life.
+
+   SET AS TYPE, NOT AS PANELS. Six boxes stacked would be the var(--paper)-box
+   complaint again, six times over. A heading, a hairline, and the rows: the
+   separation comes from the space and the label, which is how the rest of this
+   page is already set. */
+.lifesec { margin: var(--s-3) 0 0; }
+/* Spacing separates them, not a rule: "should feel more standardised, can be
+   spaced etc". A hairline between every pair of sections is four more lines on
+   a page whose complaint was that it had too many. */
+.lifesec + .lifesec { padding-top: var(--s-2); }
+/* The section's own span, beside its heading. Tabular so the numbers line up
+   down the page. Size and weight come from .sec-h, which every section
+   heading on this page now shares. */
+.lifesec-span { font-variant-numeric: tabular-nums; }
+/* The receipt for the conflation warning: more parents than a person can have. */
+.lifechart-note { font-size: var(--fs-14); margin: var(--s-1) 0 var(--s-3); }
+@media (max-width: 40rem) {
+  /* No margin wide enough to hang a label in: the claim takes its own line
+     above its track, the way the roster row does at this width. */
+  .lifemark-row { grid-template-columns: minmax(0, 1fr) 5.5rem; }
+  .lifemark-when { grid-column: 1 / -1; }
+}
+/* THE BAND IS THE EXTENT, and it is the weakest thing the record knows: first
+   dated entry to last, "somewhere in here". Pale, because the entries drawn
+   over it are the stronger statement. It was solid ink, which made a 258-year
+   pooled record look uniformly busy for two and a half centuries.
+
+   A one-year attestation is a point, and a point must still make a mark: at
+   corpus scale (310 years here) one year is 0.32% of the strip, which rounds
+   to nothing. min-width holds it at 3px, the smallest mark that reads. */
+.lifebar-seg { position: absolute; top: 0; bottom: 0; min-width: 3px;
+  background: var(--ink); }
+/* Pale ONLY where the entries are drawn over it. A strip with no ink on it has
+   nothing stronger to say than its own extent, so the extent stays the
+   statement -- and this is also what makes the change safe to land in two
+   halves: the stylesheet is served fresh while app.py waits for a restart, and
+   a page whose series has not arrived yet keeps solid bands rather than
+   fading to nothing. */
+.lifebar-dense .lifebar-seg {
+  background: color-mix(in srgb, var(--ink) 16%, transparent); }
+/* THE ENTRIES ARE THE INK. "i want to see the entry marks on the timelines!"
+   One hairline per year that holds anything, weighted by how much it holds, so
+   the shape of the record is legible on the strip: where the writs are thick,
+   where they thin, and where they stop dead.
+
+   DECORATION, DELIBERATELY. The ticks this restores were dropped because each
+   was a 1.5px link and WCAG asks for 24px. Drawing them was never the problem;
+   making each one a click target was. These are aria-hidden by their parent's
+   role="img", out of the tab order, and the ROW carries the label and the
+   click. The eye gets the density, the pointer gets a row. */
+.lifebar-ink { position: absolute; top: 0; bottom: 0; width: 1px;
+  background: var(--ink); }
+/* THE AXIS, which is what makes the strip a timeline rather than a bar. Two
+   numbers at the ends left a reader to interpolate 300 years by eye, and the
+   family timeline this descends from had a ticked, labelled axis -- that is
+   most of what "you just made a worse version" was pointing at. The scale is
+   the corpus, so these ticks are identical on every person page and two
+   records can be compared by where their marks fall. */
+.lifebar-axis { position: relative; height: 1.1rem; margin: 0 0 var(--s-3);
+  font-size: var(--fs-14); color: var(--ink-muted);
+  font-variant-numeric: tabular-nums; }
+.lifebar-axis span { position: absolute; top: .3rem; transform: translateX(-50%);
+  white-space: nowrap; }
+/* the tick itself: the label names a year, this is where the year IS */
+.lifebar-axis span::before { content: ""; position: absolute; left: 50%; top: -.3rem;
+  width: 1px; height: .25rem; background: var(--rule-strong); }
+/* Where a scale is too narrow to carry two ticks, its two ends instead. */
+.lifebar-scale { display: flex; justify-content: space-between; margin: 0 0 var(--s-3);
+  font-size: var(--fs-14); color: var(--ink-muted);
+  font-variant-numeric: tabular-nums; }
+/* The one caveat a drawn span needs, because a bar invites the reading it
+   forbids: these are the years the rolls name this person in, not a life. */
+
+/* ---- THE TIME BAR: the one filter on a list of entries -------------------
+   A RANGE YOU DRAG. "i wanted the timeline thing with the dots you could move
+   and decide your interval NOT a write-in" -- the third round on one control,
+   the first two of which shipped a pair of From/To boxes.
+
+   Two native range inputs share one rail, so the pair reads as one interval
+   and each end is separately draggable, keyboard-reachable and announced. The
+   plot behind them is the decade run the old chips were, drawn instead of
+   listed; it is context, not a control, so nothing in it is clickable. */
+.entry-filter { margin: var(--s-3) 0 var(--s-4); max-width: 34rem; }
+.entry-filter-out { margin: var(--s-2) 0 0; font-size: var(--fs-14); }
+.timebar { margin: 0; }
+/* THE ENTRIES AS LINES, not as a decade bar chart. "i'd rather just have lines
+   for the entries so i could see how thick it was or something".
+
+   One hairline per year that holds anything, inked by how much it holds, so a
+   busy stretch reads as solid and a gap reads as empty. The decade columns it
+   replaces drew a boundary the rolls do not have and hid where inside their
+   ten years the entries fell -- the run of writs that stops dead in 1326 was
+   invisible inside a slab labelled 1320s.
+
+   It is the same drawing as the life timeline's strip: ink on a year axis, no
+   height scale, no legend, no gridlines. Both answer "when", so both look the
+   same. */
+.timebar-plot { position: relative; height: 2.2rem; border-bottom: 1px solid var(--rule); }
+.timebar-tick { position: absolute; top: 0; bottom: 0; width: 1px;
+  background: var(--ink); }
+/* The chosen interval, over the decades it covers: the picture of the filter,
+   so the reader sees WHAT they have cut and not only the two numbers. */
+.timebar-window { position: absolute; top: 0; bottom: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-left: 1px solid var(--accent); border-right: 1px solid var(--accent); }
+/* THE RAIL. Both inputs lie over it at full width with pointer events off, so
+   only the two thumbs answer a mouse: the rail between them is not a target
+   that would jump a handle nobody was holding. */
+.timebar-rail { position: relative; height: 1.5rem; }
+.timebar-track { position: absolute; left: 0; right: 0; top: .7rem; height: 2px;
+  background: var(--rule-strong); }
+.timebar-handle { position: absolute; left: 0; top: 0; width: 100%; height: 1.5rem;
+  margin: 0; padding: 0; background: none; border: 0;
+  -webkit-appearance: none; appearance: none; pointer-events: none; }
+.timebar-handle::-webkit-slider-runnable-track { height: 1.5rem; background: none; border: 0; }
+.timebar-handle::-moz-range-track { height: 1.5rem; background: none; border: 0; }
+/* A handle is a thing you take hold of, so it is round, raised off the rail
+   and big enough for a thumb (WCAG 2.2 asks 24px; this is 24px of target on a
+   16px mark). */
+.timebar-handle::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto;
+  width: 1rem; height: 1rem; margin-top: var(--s-1); border-radius: var(--radius);
+  background: var(--paper); border: 2px solid var(--ink); cursor: ew-resize; }
+.timebar-handle::-moz-range-thumb { pointer-events: auto;
+  width: 1rem; height: 1rem; border-radius: var(--radius);
+  background: var(--paper); border: 2px solid var(--ink); cursor: ew-resize; }
+.timebar-handle:focus-visible::-webkit-slider-thumb { border-color: var(--accent);
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+.timebar-handle:focus-visible::-moz-range-thumb { border-color: var(--accent);
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+.timebar-scale { display: flex; justify-content: space-between; margin: var(--s-1) 0 var(--s-1);
+  font-size: var(--fs-14); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+/* ---- THE TIMELINE IS THE INDEX TO THE ENTRIES ----------------------------
+   "i also want the ability to click on an entry on hover from the timeline /
+   maybe have it highlighted below -- some kind of interactivity".
+
+   The picture and the list were two separate things sharing a page. Hovering
+   any year on the timeline -- a line in the strip, or an event row -- lights
+   the entries that year holds, down in the list; clicking takes you to them.
+   The picture stops being decoration and becomes the way in.
+
+   THE HIGHLIGHT IS `--highlight`, which this site already uses for a search hit in
+   an entry's text. It means "this is the thing you were looking for", which is
+   exactly what it means here, so it costs no new colour and a reader who has
+   used the search already knows it. */
+.result.is-lit { background: var(--highlight); }
+.lifemark-row.is-lit { background: var(--highlight); }
+.lifebar-ink.is-lit { background: var(--accent); opacity: 1; }
+/* The strip answers a pointer, so it has to look like it does. */
+.lifebar[data-index] { cursor: crosshair; }
+@media (prefers-reduced-motion: no-preference) {
+  .result { transition: opacity var(--motion) ease-out, transform var(--motion) ease-out; }
+}
+/* A reader who has jumped to a year needs to know which year they are in. */
+.timeline-cursor { font-size: var(--fs-14); color: var(--ink-muted);
+  font-variant-numeric: tabular-nums; margin: var(--s-1) 0 0; min-height: 1.2em; }
+
+/* The thinly-attested rows of a life section. Hidden only once site.js has
+   added the button that brings them back -- with scripting off the section is
+   whole and in order, which is the honest failure mode. They keep their place
+   in the sequence, so opening them does not append a block at the end. */
+.lifechart-marks.is-folded > li.is-weak { display: none; }
+
+/* ONE HEADING FOR EVERY SECTION OF A PERSON. "i want us to structure the
+   titles, death, kids, titles all in the same font/importance level/size etc
+   --> should feel more standardised, can be spaced etc".
+
+   They were h2s carrying three different inline sizes (one at --fs-18, one
+   with its own margins, several at the default) plus my own h3 for the kin
+   sections: four levels of type for four things of equal weight, which is
+   exactly the "10 fonts with different sizes" complaint. One class, one size,
+   one rhythm, and the spacing does the separating. */
+.sec-h { font-size: var(--fs-18); font-weight: 600; line-height: 1.1;
+  margin: var(--s-4) 0 var(--s-2); display: flex; align-items: baseline;
+  gap: var(--s-2); flex-wrap: wrap; }
+.sec-h .muted { font-size: var(--fs-14); font-weight: 400;
+  font-variant-numeric: tabular-nums; }
+
+/* WHERE AM I ON THE STRIP. "+ thicker year line when i hover so easier to see
+   where i am in the page!" -- 300 hairlines a pixel apart give a reader no
+   purchase, so the year under the pointer thickens and darkens. Pure CSS, so
+   it costs nothing and works before any script runs. */
+
+/* COMPACT CONTROLS. "generally want to make this easy to navigate and
+   **Compact** --> make the buttons smaller, less space, etc!!" The itinerary
+   row carried five full-size buttons and three selects at body size, a toolbar
+   taller than the thing it drives. */
+.itin-controls select { font-size: var(--fs-14); padding: var(--s-1) var(--s-1); }
+/* The stop list's own fold, set as the quiet control it is rather than a
+   button competing with Play and Next stop. */
+.journey-hide { float: right; font: inherit; font-size: var(--fs-14);
+  color: var(--ink-muted); background: none; border: 0; cursor: pointer;
+  padding: 0 0 0 var(--s-2); }
+.journey-hide:hover { color: var(--ink); text-decoration: underline; }
+/* NO RULE PER ROW. "get rid of all the lines there -- makes it look super
+   messy somehow": one hairline under every stop is thirty lines down a narrow
+   column. The selected stop still marks itself, which is the only line there
+   that was carrying information. */
+.j-stop { border-bottom: 0; }
+
+/* THE CLAIM IS BIGGER THAN ITS CITATION.
+   "the entry name/year a) isn't massively important if I don't choose to
+   expand it and b) should be smaller than what it described (husband of
+   Joan!!!)". The row said "husband of Joan de Montacute" and its source line
+   "1341-02-10 Licence at Westminster" at the SAME size, so a reader's eye had
+   no way to tell the fact from the receipt for it. */
+.lifemark-when { font-size: var(--fs-16); }
+.lifemark-src, .lifemark-src * { font-size: var(--fs-14); color: var(--ink-muted); }
+.lifemark-src { display: block; margin: 0 0 var(--s-1) var(--s-2); }
+
+/* COLLAPSE A SECTION. "i want the option to **collapse* marraiige/death/etc as
+   I said". The heading is the control: click it to fold the whole section
+   away. Added by script, so with scripting off every section is open. */
+.sec-h[data-collapsible] { cursor: pointer; user-select: none; }
+.sec-h[data-collapsible]::before { content: "\25be"; font-size: var(--fs-14);
+  color: var(--ink-muted); width: .8em; display: inline-block; }
+.sec-h[data-collapsible][aria-expanded="false"]::before { content: "\25b8"; }
+.lifesec[data-closed] > *:not(.sec-h) { display: none; }
+
+/* THE YEAR UNDER THE POINTER, said in words. "if i hover on a year in timeline
+   I want it to show up somewhere and if i click to bring me to that entry year
+   or whatever". It holds its line so nothing below it moves as the reader
+   sweeps the strip. */
+/* Two weights of light, because they are two different facts. "i want the
+   actual entries with marriage maybe in a deeper color, the period (which is
+   what we seem to do now) can have another lighter color": the SPAN a
+   relationship is attested across, and the years inside it that actually hold
+   one of its entries. */
+
+/* THE ONE SUPPORTING SIZE. "for these sorts of pages I want like not that many
+   flavors of font + size --> the sections should generally have same font/size
+   for titles, entries etc -- please be more standardised".
+
+   The person page carried `style="font-size:var(--fs-14)"` fifteen times inline
+   and its section headings at four different sizes. Two classes now: .sec-h
+   for every section heading, .note for every supporting line. Nothing on the
+   page changed size; what changed is that the size lives in one place, so it
+   cannot drift apart again the next time a line is added. */
+.note { font-size: var(--fs-14); }
+
+/* THE RING'S OWN CAPTIONS. Small, quiet, and outside the ring: they name the
+   arc a reader is looking at ("Parents", "Married", "Children") so the layout
+   carries its meaning without a legend or a colour key. */
+
+/* THE NAME STAYS ON SCREEN. "I want the title + name to be pinned so they are
+   over always which would make it easy." Sticky rather than a second floating
+   bar: one heading, in its own place in the document, that simply stops
+   scrolling away. The background is opaque or the rows would read through it. */
+.person-head { position: sticky; top: 0; z-index: 5; background: var(--paper);
+  padding-top: var(--s-2); margin-bottom: var(--s-2); }
+.person-head .page-h1 { margin-bottom: var(--s-1); }
+@media (max-width: 40rem) { .person-head { position: static; } }
+
+/* ONE ROW SIZE ACROSS THE APPARATUS SECTIONS. "marraige, cited names, offices
+   held, beyond the rolls --> these should have same font/formatting etc" and
+   "needs to all be the same". They are four lists of the same kind of thing --
+   a claim, its years, its count -- and they were set at three sizes with three
+   different line heights, so the page looked like four pages. Compact, and the
+   same compact everywhere. */
+.authority-list > li,
+.lifechart-marks > li,
+section[aria-labelledby="bio-h"] .mini-list > li,
+section[aria-labelledby="pi-h"] .mini-list > li,
+section[aria-labelledby="off-h"] .roster > li { font-size: var(--fs-14); line-height: 1.1;
+  margin: 0 0 var(--s-1); }
+
+/* THE AXIS UNDER THE YEAR STRIP, and why it read as "130014001500".
+   `.lifebar-axis` positions its year labels absolutely, so it needs a
+   positioned parent to lay them out against. Inside .lifechart it had none and
+   the three centuries stacked at x=0 as one run of digits -- which reads
+   exactly like the remnant of a deleted timeline, and is what the owner saw. */
+.lifechart { position: relative; }
+.lifechart .lifebar-axis { position: relative; }
+
+/* A LIT YEAR HAS TO BE VISIBLE. "on hover eg. of 'husband of XX' the line
+   should be decently thick so it's visible!" One hairline in three hundred is
+   not findable, so a lit year widens as well as darkens. */
+
+/* NAME AND TIMELINE PINNED TOGETHER, and only those two.
+   "i basically want Entries (chronological) 1240 1501 ... to be pinned to the
+   top along with the name so eg. sorting by the years, the shading on hover
+   all of that shows up on the same timeline instead of having effectively 2."
+   The strip stays under the heading while the sections scroll past it, so the
+   years a row lights are always on screen. The sections themselves are NOT
+   pinned -- a sticky block holding six sections is the whole page. */
+/* The strip rides INSIDE .person-head, which is the sticky element, so it
+   needs no sticky of its own. That was the bug: a sticky inside a short parent
+   unpins the moment that parent scrolls past, and .lifechart ended a few
+   hundred pixels down -- "i don't see the lifetime bar pinned", correctly.
+   Compact, because it is now part of a header that is on screen all the
+   time. */
+
+/* DEATH AND OFFICES READ LIKE THE LIFETIMES. "the death/offices held is still
+   formatted weird not like the lifetimes etc" -- the bands roster and the
+   office roster hang their years in the margin at one size while the kin rows
+   beside them use another, so three lists of dated claims looked like three
+   different kinds of thing. One size, one line height, one rhythm. */
+
+/* The years under a drag. Marked as a selection rather than as a highlight,
+   so it cannot be confused with the years a hovered relationship lights. */
+/* Sticky needs a stacking context that is not clipped. `main` is
+   position:relative already; this makes the strip's own ancestor honest. */
+.lifechart { overflow: visible; }
+
+/* The pinned timebar: a row's years light on it. The span is the faint claim,
+   the years its own entries fall in are the full one. */
+.person-head .entry-filter { margin: var(--s-1) 0 var(--s-1); max-width: 40rem; }
+.timebar-tick.lit { background: var(--accent); opacity: .5; width: 2px; }
+.timebar-tick.lit-on { background: var(--accent); opacity: 1; width: 3px; }
+
+/* ==== ported: person two-column, tree, lifetime cards, split control, front door, families table (old lines 1705-1869) ==== */
+/* =====================================================================
+   PORTED FORWARD, 2026-08-16: components built after this stylesheet's
+   day (the masthead, the two person columns, the connections card tree,
+   the band cards, the split strip, the front-door grid), restyled in
+   this file's own idiom. The base above is the 14 August stylesheet,
+   restored whole at the owner's word: what came after 'hasn't worked'.
+   ===================================================================== */
+[hidden] { display: none !important; }
+/* Two columns, as the July page had: the life on the left, the record's
+   apparatus (offices, places, company) on the right, one column under
+   64rem. The person page reclaims its old shape with today's honesty. */
+/* A pedigree in CSS grid: parents above, the person with spouses beside,
+   children below, the measured company as a ranked list. Cards, not dots --
+   nothing is absolutely positioned, so nothing can be cut off, which is what
+   retired the SVG ring. */
+/* The person in the middle: same card language, set apart by weight. */
+section[aria-labelledby="off-h"] .roster > li{ font-size: var(--fs-14); line-height: 1.1;
+  margin: 0 0 var(--s-1); }
+section[aria-labelledby="off-h"] .roster-when { font-size: var(--fs-14); }
+/* Lifetime bands as cards: the tree's language, one life per card. */
+/* THE SPLIT CONTROL, as a line instead of a second bar. Two stacked
+   timelines read as one confusing instrument ("the lifetime thing then
+   like another beige lifetime bar"); the bands keep their hrefs and
+   titles but sit as plain period links under the one timebar. */
+.life-count { font-size: var(--fs-14); }
+.timebar-foot { flex-wrap: wrap;
+  margin: 0; font-size: var(--fs-14); }
+/* From the first screenshot of the live page. The Show control wore the
+   site's filled button -- the only black slab on the membrane; it dresses
+   like the rest of the apparatus now. The readout is drag feedback, not a
+   second label. And the person column gets a measure: content was hugging
+   a 600px column on a 1440px canvas, leaving the right of every screen
+   blank. */
+.timebar-foot { display: flex; align-items: baseline; gap: var(--s-3); }
+.timebar-foot button { background: none; border: 0;
+  min-height: 0; color: var(--link); font-family: var(--font-ui);
+   letter-spacing: 0.04em;
+  font-size: var(--fs-14); padding: 0; cursor: pointer; }
+.timebar-foot button:hover { background: none; color: var(--accent);
+  text-decoration: underline; }
+.timebar-out { font-weight: 600; }
+.timebar-out { color: var(--ink-muted); font-variant-numeric: tabular-nums;
+  font-size: var(--fs-14); }
+.timebar-more { margin-left: auto; font-size: var(--fs-14); }
+/* THE FRONT DOOR, composed. The headline column and a live specimen of the
+   subject side by side: the right half of the canvas was empty and the
+   site's most characteristic object -- an entry, as enrolled -- sat below
+   the fold in card chrome. The specimen sits on the membrane with one
+   hairline and a vermilion rubric, reading like the thing it is. */
+.home-featured p { max-width: none; }
+/* The families table: numbers read as numbers. */
+/* th AND td, by name. `.fam-n` alone is (0,1,0) and `.data-table td` is (0,1,1),
+   so the cell stayed left while `th.fam-n` went right: the headings of /families
+   stood 92 to 142px from the numbers they head, measured at 1280. */
+th.fam-n, td.fam-n { text-align: right; font-variant-numeric: tabular-nums; }
+.lifesec-more { font: inherit; font-size: var(--fs-14); color: var(--ink-muted);
+  background: none; border: 0; padding: 0; margin: 0 0 0 var(--s-2); text-transform: none; letter-spacing: 0; min-height: 0;
+  cursor: pointer; text-align: left; line-height: 1.1; }
+.lifesec-more:hover { background: none; border: 0; }
+.lifesec-more::before { content: "+ "; }
+.lifesec-more[aria-expanded="true"]::before { content: "\2212 "; }
+.lifesec-more:hover { color: var(--ink); text-decoration: underline; }
+
+/* ======================================================================
+   Page layout. Colour and type come from the system above; a page may
+   only lay things out here.
+   ====================================================================== */
+
+
+/* ==== compare.html ==== */
+/* Scoped to the compare view so it stays out of the shared stylesheet. */
+  .cmp-empty {max-width: var(--w-text);}
+  .cmp-common {background: var(--paper);border-left: 2px solid var(--accent);padding: var(--s-3) var(--s-4);margin: var(--s-4) 0 var(--s-6);max-width: var(--w-text);}
+  .cmp-common div {margin-top: var(--s-1);}
+  .cmp-grid {display: grid;grid-auto-flow: column;grid-auto-columns: minmax(16rem, 1fr);gap: var(--s-4);overflow-x: auto;padding-bottom: var(--s-2);align-items: start;}
+  @media (max-width: 899px) { .cmp-grid {grid-auto-columns: minmax(15rem, 88%);} }
+  .cmp-card {background: var(--paper);border: 1px solid var(--rule);padding: var(--s-4) var(--s-4) var(--s-4);}
+  .cmp-card h2 {margin: 0 0 var(--s-1);}
+  .cmp-sub {margin: var(--s-1) 0 var(--s-2);}
+  .cmp-remove {float: right;}
+  .cmp-stat {display: flex;gap: var(--s-4);margin: var(--s-2) 0 var(--s-3);}
+  .cmp-stat b {display: block;}
+  .cmp-sec {margin: var(--s-3) 0 0;}
+  .cmp-sec h3 {margin: 0 0 var(--s-1);}
+  .cmp-sec ul {list-style: none;margin: 0;padding: 0;}
+  .cmp-sec li {padding: var(--s-1) 0;display: flex;justify-content: space-between;gap: var(--s-2);}
+  .cmp-sec .n {font-variant-numeric: tabular-nums;flex: none;}
+  .is-shared {background: var(--evidence-exact-bg);border-radius: var(--radius);padding: 0 var(--s-1);}
+
+/* ==== dim_family.html ==== */
+
+  .cmp-pick {flex: none;width: auto;margin: var(--s-1) 0 0;cursor: pointer;}
+  .cmp-bar {position: sticky;bottom: 0;display: flex;gap: var(--s-3);align-items: center;justify-content: flex-end;flex-wrap: wrap;background: var(--paper);padding: var(--s-3) 0;margin-top: var(--s-4);z-index: 5;}
+  .cmp-bar .muted {margin-right: auto;}
+  /* the pickers are always there: a hidden mode is a click and a puzzle */
+  #cmp-form .cmp-bar {display: none;}
+  #cmp-form.has-picks .cmp-bar {display: flex;}
+  /* surname editor: which families are counted in this view */
+  .fam-editor {margin: var(--s-1) 0 var(--s-6);}
+  .fam-editor .related-row {align-items: center;gap: var(--s-2) var(--s-2);}
+  .fam-editor .chip-base {background: var(--ink);border-color: var(--ink);cursor: default;}
+
+/* ==== dim_person_member.html ==== */
+.pmember2 .result .tagb.also{border-color:var(--rule-strong);}
+
+/* ==== document_types.html ==== */
+.doctypes2 .series .n{display:block;margin-top:var(--s-1);}
+.doctypes2 .kinds{list-style:none;margin:0;padding:0;columns:2;column-gap:var(--s-8);}
+.doctypes2 .kinds li{break-inside:avoid;padding:var(--s-2) 0;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;gap:var(--s-2);align-items:baseline;}
+.doctypes2 .why{max-width: var(--w-text);}
+@media (max-width: 40rem){.doctypes2 .kinds{columns:1;}}
+/* The example link is `example · 8 October 1232 →` and was nowrap whole, so
+   at 390px it measured 226px, would not break, and pushed the document to
+   396px -- the only page on the site that slid sideways. The DATE is what
+   must not break; the rest of the line may. */
+.doctypes2 .kinds .ex{white-space:normal;}
+.doctypes2 .kinds .ex .nb{white-space:nowrap;}
+
+/* ==== entry_profile.html ==== */
+/* ---- a reading too long to be a page ------------------------------------
+   The whole text is here. Only the VIEW is folded, by max-height, so the
+   words stay in the document: find-in-page still finds them, a screen
+   reader still reads them, the print stylesheet still prints them, and a
+   crawler is served every one. Nothing is truncated, which is the rule this
+   project is built on -- 597,337 characters at 885,990 pixels tall is a
+   presentation problem and must not be answered by deleting a reading.
+
+   Opened by a checkbox, so it works with JavaScript off. The fade at the
+   bottom is the only thing that says there is more, so it is a gradient to
+   the page colour rather than a hard edge: a cut-off line reads as the end
+   of the text. */
+.reading--folded { max-height: 70em; overflow: hidden; position: relative; }
+
+/* WHAT THE PAGE CARRIED, NOT WHAT THE KING DID. A running head, a printed
+   page number, a membrane heading or the marginal place of issue, sitting
+   inside the reading because the scan read the page in one order. Folded
+   away by default so the sentence reads, kept in the markup and one click
+   from view, because the reading is evidence and nothing is deleted from
+   it. The spans come from entry_furniture and are proposals a curator can
+   veto (etl/db.py). */
+.pf { display: none; }
+.show-pf:checked ~ .e2text .pf,
+.e2text:has(~ .show-pf:checked) .pf { display: inline; }
+.pf-btn { display: inline-block; margin-top: var(--s-2); font: var(--fs-14) var(--font-ui);
+  color: var(--ink-muted); cursor: pointer; border-bottom: 1px solid var(--rule-strong); }
+.pf-btn .when-open, .show-pf:checked ~ .pf-btn .when-folded { display: none; }
+.show-pf:checked ~ .pf-btn .when-open { display: inline; }
+.show-pf:checked ~ .e2text .pf { background: var(--paper-sunk); color: var(--ink-muted); }
+.reading--folded::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6em;
+  background: linear-gradient(to bottom, transparent, var(--paper));
+  pointer-events: none;
+}
+.unfold:checked ~ .reading--folded { max-height: none; }
+.unfold:checked ~ .reading--folded::after { display: none; }
+.unfold-btn {
+  display: inline-block; cursor: pointer; margin: var(--s-2) 0 var(--s-4);
+  font: 400 var(--fs-16)/1.4 var(--font-ui); color: var(--link);
+  border-bottom: 1px solid var(--rule-strong);
+  padding: var(--s-2) 0; min-height: 2.75rem;
+}
+.unfold-btn:hover { color: var(--ink); }
+.unfold:focus-visible ~ .unfold-btn {
+  outline: 3px solid var(--link); outline-offset: 3px;
+}
+.unfold-btn .when-open { display: none; }
+.unfold:checked ~ .unfold-btn .when-folded { display: none; }
+.unfold:checked ~ .unfold-btn .when-open { display: inline; }
+/* PRINT IS NEVER FOLDED. A printed page has no control to click. */
+@media print {
+  .reading--folded { max-height: none; }
+  .reading--folded::after, .unfold-btn { display: none; }
+}
+
+.entry2 .e2text{margin:var(--s-3) 0 var(--s-4);max-width: var(--w-text);}
+.entry2 .e2text .drop::first-letter{float:left;margin:var(--s-1) var(--s-2) 0 0;}
+.entry2 .e2caveat{border-left:2px solid var(--accent);padding-left:var(--s-3);margin:var(--s-2) 0;max-width: var(--w-text);}
+.entry2 .e2items{list-style:none;margin:var(--s-3) 0 var(--s-4);padding:0;max-width: var(--w-text);}
+.entry2 .e2items > li{padding:var(--s-2) 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:6rem 1fr;gap:var(--s-2);align-items:baseline;}
+.entry2 .facsimile summary{cursor:pointer;}
+.entry2 .facsimile img{max-width:100%;border:1px solid var(--rule);border-radius: var(--radius);margin-top:var(--s-2);}
+
+/* ==== itinerary.html ==== */
+.itin2 .topic-section{margin:var(--s-4) 0 0;}
+.itin2 .facet-h{margin:var(--s-2) 0 var(--s-1);}
+
+/* ==== map.html ==== */
+.map2 .map-fullbleed{height:min(76vh,760px);}
+.map2 .map-legend{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-4);margin:var(--s-2) 0;}
+.map2 .map-legend .key{display:inline-flex;align-items:center;gap:var(--s-2);}
+.map2 .map-legend .dot{width:.85rem;height:.85rem;border-radius: var(--radius);display:inline-block;border:1px solid var(--paper);}
+.map2 .dot-place{background:var(--link);}
+.map2 .dot-relig{background:var(--accent);}
+.map2 .map-filters{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-4);align-items:center;margin:var(--s-1) 0 var(--s-2);}
+.map2 .map-filters label{display:inline-flex;align-items:center;gap:var(--s-1);}
+.map2 .why{max-width: var(--w-text);}
+
+/* ==== person_circle.html ==== */
+
+/* ==== person_entries.html ==== */
+
+/* ==== person_printed_index.html ==== */
+.pindex2 .cites{list-style:none;margin:0;padding:0;}
+.pindex2 .cites > li{padding:var(--s-2) 0;border-bottom:1px solid var(--rule);}
+.pindex2 .cites .vol{display:block;margin-top:var(--s-1);}
+.pindex2 .why{max-width: var(--w-text);}
+
+/* ==== places_network.html ==== */
+.network2 .controls{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-4);align-items:center;margin:var(--s-2) 0 var(--s-2);}
+.network2 .controls label{display:inline-flex;align-items:center;gap:var(--s-1);}
+.network2 #net-head{margin:var(--s-1) 0 var(--s-2);min-height:1.4em;}
+.network2 .why{max-width:var(--w-text);}
+
+/* ==== tag.html ==== */
+.tag2 .def{max-width:44rem;margin:var(--s-2) 0;}
+.tag2 .def .wd{text-decoration:none;margin-left:var(--s-1);}
+.tag2 .children{margin:0 0 var(--s-3);}
+
+/* ==== topic.html ==== */
+.topic2 .lead{max-width:var(--w-text);margin:var(--s-1) 0;}
+.topic2 .related-row{display:flex;flex-wrap:wrap;gap:var(--s-2);margin:var(--s-2) 0 var(--s-3);}
+.topic2 .suggest-box h2{margin:0 0 var(--s-1);}
+.topic2 .topic-section{margin:var(--s-3) 0 0;}
+/* 18rem is 288px, exactly the container at a 320px viewport: it fits by
+   nothing at all, and would overflow on anything narrower. */
+.topic2 .topic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:var(--s-4);}
+
+/* ==== viz.html ==== */
+.viz2 .viz-toolbar{display:flex;flex-wrap:wrap;gap:var(--s-4) var(--s-8);align-items:flex-end;margin:0 0 var(--s-3);}
+/* minmax(20rem,...) is a 320px FLOOR, and at a 320px viewport the page
+   container is 288px, so the single track stayed 320 and /viz scrolled
+   sideways: 336px of page in a 320px screen, five chart cards over the
+   edge. min(20rem, 100%) keeps the intent (do not go under 20rem while
+   there is room) and lets the track give way when there is not. The same
+   idiom is already on .itin-reigns. */
+.viz2 .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr));gap:var(--s-4);}
+
+.person-head h1 { overflow-wrap: anywhere; }
+.person-head .deck { margin-block: var(--s-2) 0; }
+.person-head .tabs { margin-block-start: var(--s-3); }
+
+/* ==== the entry component (DESIGN-RULES §5.3, §6): apparatus in the margin, text in the reading column ==== */
+.entry { display: grid; grid-template-columns: minmax(0, var(--w-margin)) var(--s-8) minmax(0, var(--w-text)); margin-block-end: var(--s-12); }
+.entry__apparatus { grid-column: 1; text-align: right; font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted);
+  font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0.04em; }
+.entry__apparatus > div { margin-block-end: var(--s-2); }
+.entry__apparatus a { color: var(--link); }
+.entry__apparatus .permalink { text-decoration: none; }
+.entry__body { grid-column: 3; min-width: 0; }
+.entry__body .e2text p { font-size: var(--fs-18); line-height: var(--lh-text); max-width: var(--w-text); }
+/* The page CATMuS read (etl/catmuspages.py): its printed lines kept. */
+.entry__body .catmus-text { white-space: pre-line; }
+.entry__body .e2items { list-style: none; margin: 0; padding: 0; }
+.entry__body .e2items > li { display: grid; grid-template-columns: minmax(0, 10rem) 1fr; gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--rule); }
+.entry__body .item-type { font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted); font-variant-caps: small-caps; }
+@media (max-width: 899px) { .entry { display: block; } .entry__apparatus { text-align: left; margin-block-end: var(--s-4); } .entry__apparatus > div { display: inline-block; max-width: 100%; margin-inline-end: var(--s-4); } }
+/* inline-block, not inline: an inline item broke across lines, so on a phone
+   "regnal year" ended one line and its "33" began the next, beside the place. */
+
+/* ==== the chart's section index, and the front door ==== */
+.lifesec-index { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin: 0 0 var(--s-4); font: 400 var(--fs-14)/1.45 var(--font-ui); }
+.home-search { margin-block: var(--s-6) var(--s-12); }
+.home-search .search-bar { max-width: 44rem; }
+.home-search .search-controls a { color: var(--link); }
+.home-featured { border-top: 1px solid var(--rule); padding-block-start: var(--s-4); margin-block-end: var(--s-12); }
+.result .result-margin span { display: block; }
+.result .result-margin .badge { display: inline-block; margin-block-start: var(--s-1); }
+.result .result-h { color: inherit; text-decoration: none; }
+.result .result-h:hover .result-snippet { color: var(--accent); }
+/* the people an entry names: a section, not a box */
+.e2people { background: transparent; border: 0; border-top: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s-4) 0 0; margin: var(--s-8) 0 0; }
+.e2people ul { list-style: none; margin: 0; padding: 0; }
+.e2people li { padding: var(--s-1) 0; }
+
+/* ==== the front door on the system: a bordered box, no boxed panel, no interpuncts ==== */
+.search-form .search-bar input[type=search] { border: 1px solid var(--rule-strong); border-right: 0; background: var(--paper); border-radius: var(--radius); }
+.search-form .search-bar button { background: var(--ink); border: 1px solid var(--ink); color: var(--paper); border-radius: var(--radius); }
+.king-list { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: var(--s-8); }
+.king-list li { padding: var(--s-1) 0; break-inside: avoid; }
+/* TWO COLUMNS OF A REIGN NAME AND A COUNT DO NOT FIT A PHONE. Measured at
+   320px: 128px a column, about 14 characters a line, so "Edward III 1327 to
+   1377, 194,394 entries" came out three lines tall with the rule under the
+   reign name only. `.start-list` beside it has collapsed at 40rem all along;
+   this list never did, and it is set to columns:2 in two places (here and
+   .home2), so both are named. */
+@media (max-width: 40rem) { .king-list { columns: 1; } }
+.search-form .search-bar { border-bottom: 0; }
+.search-form .search-bar input[type=search] { font-size: var(--fs-18); }
+
+/* ==== search: figures and rails as plain apparatus, not boxes ==== */
+.counts-bar, .count-cell, .facets, .search-layout > aside { background: transparent; border: 0; border-radius: var(--radius); padding: 0; }
+.counts-bar { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-8); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: var(--s-3) 0; margin: var(--s-6) 0; }
+.count-cell { flex: 1 1 8rem; border: 0; }
+.count-num { font-size: var(--fs-26); line-height: 1.2; }
+.count-label { font-family: var(--font-ui); font-size: var(--fs-14); color: var(--ink-muted); font-variant-caps: small-caps; letter-spacing: 0.04em; }
+.facets { border-right: 1px solid var(--rule); padding-right: var(--s-4); }
+.facets h2, .facets h3 { font-size: var(--fs-18); border: 0; margin-block: var(--s-4) var(--s-2); }
+.result .result-margin .yr { color: var(--ink); font-weight: 400; }
+.result:target .result-margin .yr, .result.is-lit .result-margin .yr { color: var(--accent); font-weight: 600; }
+
+/* tables are apparatus, not boxes */
+/* background-COLOR again, and this line is the one that actually mattered.
+   It names `table` directly and sits AFTER the narrow-screen block that
+   paints the horizontal-scroll shade, so the shorthand reset
+   background-image to none for every table on the site whatever the
+   specificity. Correcting the two .data-table rules further up was
+   necessary and, on its own, changed nothing: measured 2026-09-22, the
+   shade was still `none` on /people at 390px after them. */
+.data-table, table { background-color: transparent; border: 0; }
+.data-table thead th { background-color: transparent; }
+
+/* the family's summary strip is a figure, not a hairline */
+.family2 .figure .lifebar { height: var(--s-8); }
+/* document types: the series as a list of rows, not tiles */
+.doctypes2 .series { display: block; }
+.doctypes2 .series > div { background: transparent; border: 0; border-top: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s-3) 0; display: grid; grid-template-columns: minmax(0, 14rem) 1fr auto; gap: var(--s-4); align-items: baseline; }
+.doctypes2 .series h3 { margin: 0; }
+.doctypes2 .series p { margin: 0; }
+/* A FIXED FIRST COLUMN NEEDS THE WIDTH FOR A FIXED FIRST COLUMN.
+   Two rows in this ported block set `minmax(0, 14rem)` and give the prose
+   whatever is left, and on a 390px phone -- 358px of content -- there is
+   not enough left:
+
+     .browse2 .browse-cards li     14rem + gap  ->  118px, ~15 chars a line
+     .doctypes2 .series > div      + an `auto` count column ->  28px
+
+   /browse is a primary navigation page and its five card descriptions each
+   rendered as a 118px ribbon 130-180px tall, beside a half-empty 224px
+   column holding one word. /document-types was worse: one or two words a
+   line. Measured 2026-09-22.
+
+   NOTHING OVERFLOWED AND NOTHING WAS CLIPPED, so no numeric check caught
+   either of them and both were found by looking at a screenshot.
+   scripts/shots.py measures characters per line now, which is what turned
+   the second one up.
+
+   52rem is the tablet breakpoint this file already uses -- not a seventh
+   one. Below it the parts stack, which is what they are: a name, what it
+   is, and how many.
+
+   `.entry__body .e2items > li` has the same shape at 10rem, and was left
+   out of this rule on the reasoning that the entry page's layout is settled
+   and 182px was thin rather than broken. That was wrong, and looking at the
+   page is what showed it: on a multi-act entry at 390px the READING itself
+   comes out 195px, about twenty-four characters a line, beside a 147px
+   column holding the two words "Latin act". Twenty-four characters is not
+   thin, it is unreadable -- the usual measure for prose is 45 to 75 -- and
+   this is the core reading experience of the site, not an index. It
+   collapses with the other two. */
+@media (max-width: 899px) {
+  .browse-cards li,
+  .doctypes2 .series > div,
+  .entry__body .e2items > li { grid-template-columns: 1fr; gap: var(--s-2); }
+}
+
+/* ==== the report form folded; the network stage and the charts' map sized here, not inline ==== */
+.flag-section { padding-top: 0; }
+.flag-section > .fold { border-top: 0; }
+.network2 #net-cy { width: 100%; height: 600px; touch-action: none; }
+/* A wide screen holds the whole web at the size its names are set at
+   (network_graph.js, 14px or not at all): at 600px it was 653px of web
+   and padding, measured 2026-11-03, and opened cropped. A phone keeps
+   600px: the graph takes the touch, so a taller stage is a page that
+   cannot be scrolled past. */
+@media (min-width: 900px) { .network2 #net-cy { height: 46rem; } }
+.viz2 #uk-map { height: 26rem; }
+
+/* ==== the itinerary stop row: the place on its own line, the count under it ==== */
+.j-what { display: block; }
+
+/* ==== the drawn layers' own text: once inline strings in the scripts ==== */
+/* The ranked bars beside /places/network are buttons network_graph.js builds,
+   and until 2026-11-02 each part carried its style as an inline string: a 3px
+   radius, a hex ground, a name at .85rem and a count at .8rem, both under the
+   14px floor (R-14). Only the bar's length is set by the script now. A bare
+   button picks up the global `button:hover` fill, hence the hover rule. */
+.rank-row { display: flex; align-items: center; gap: var(--s-2); width: 100%;
+  background: none; border: 0; padding: var(--s-1) 0; cursor: pointer;
+  text-align: left; font: inherit; color: inherit; min-height: 0; }
+.rank-row:hover { background: none; }
+.rank-row__name { flex: 0 0 9.5rem; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: var(--fs-14); }
+.rank-row__track { flex: 1; height: 14px; background: var(--rule);
+  border-radius: var(--radius); overflow: hidden; }
+.rank-row__fill { display: block; height: 100%; border-radius: var(--radius);
+  background: var(--rule-strong); }
+.rank-row__fill.is-top { background: var(--accent); }
+.rank-row__n { flex: 0 0 3.4rem; text-align: right; font-size: var(--fs-14);
+  color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums; }
+/* A route the itinerary could not find whole, stitched leg by leg: an
+   estimate, so it is set in the evidence language's "inferred" ink (§3.2),
+   not the gold it was painted in. Its links stay links (R-05). */
+.route-estimate { display: block; color: var(--evidence-inferred); font-weight: 600;
+  font-size: var(--fs-18); line-height: var(--lh-ui); margin-bottom: var(--s-1); }
+.route-estimate-note { display: block; font-size: var(--fs-14); font-weight: 400; }
+
+/* ==== the help page's contents: a labelled list, not a box ==== */
+.help-toc { margin: 0 0 var(--s-8); }
+
+/* ==== form controls never wider than their column (the Matching select on a phone) ==== */
+select, input[type=search], input[type=text] { max-width: 100%; min-width: 0; }
+
+/* ==== the sizes that were inline: maps, chart plates, the itinerary's inputs, a two-column list ==== */
+.map-box { height: 28rem; }
+/* `.two-col` WAS A SECOND COPY OF `.cols-2`, 1,558 lines away from it, and
+   only one of them collapsed on a phone. The comment on `.cols-2` says it is
+   "one class rather than an inline style repeated per template, so the
+   narrow-screen collapse below reaches every one of them" -- and it did not
+   reach /titles, which used this one and kept TWO columns at 390px, halving
+   an already narrow screen to about 180px each and wrapping every holder's
+   name onto its own line. dim_titles.html uses `.cols-2` now and this rule
+   is gone; `.keep` stays, because other templates use it on their own. */
+.keep { break-inside: avoid; }
+input.full, .full { width: 100%; }
+.itin-controls input.w-year { width: 5.5em; }
+.itin-controls input.w-place { width: 11rem; }
+.itin-label { font-weight: 600; min-width: 0; }
+
+/* ---- the desk ------------------------------------------------------------
+   The reader's own page. One row shape for the trail and for the searches,
+   on the same margin-and-text idea as an entry list: what kind of thing it
+   is in the margin, its name as the text, when it was last seen at the end.
+   A reader learns the row once and reads both lists with it.
+
+   Every row here is written by web/static/js/desk.js from the reader's own
+   browser, so nothing in this block ever renders on a served page. */
+.desk-list { list-style: none; margin: 0; padding: 0; }
+.desk-row {
+  display: grid; grid-template-columns: 8rem 1fr auto; gap: 0 var(--s-4);
+  align-items: baseline; padding-block: var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+.desk-row:first-child { border-top: 0; }
+.desk-kind, .desk-when {
+  font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--ink-muted);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-variant-caps: small-caps; letter-spacing: 0.04em;
+}
+.desk-when { text-align: end; white-space: nowrap; }
+.desk-name { text-decoration: none; }
+.desk-name:hover { text-decoration: underline; }
+/* At phone width the kind takes its own line above the name rather than
+   squeezing an 8rem margin out of a 320px page. */
+@media (max-width: 40rem) {
+  .desk-row { grid-template-columns: 1fr auto; }
+  .desk-kind { grid-column: 1 / -1; }
+}
+
+/* ---- the result cursor ---------------------------------------------------
+   The reader's place in the list they came from, in the same voice as the
+   crumbs it sits under: both answer "where am I", one about the record and
+   one about the reader. It reads as one line, so the place and the three
+   links share a baseline and the place is set in the apparatus voice while
+   the links stay links.
+
+   Only a record opened from a result set has one, so on most records this
+   block renders nothing at all. */
+.result-cursor {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: var(--s-2) var(--s-4); margin: 0 0 var(--s-2);
+  font: 400 var(--fs-14)/1.45 var(--font-ui);
+}
+.result-cursor .rc-place {
+  color: var(--ink-muted);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-variant-caps: small-caps; letter-spacing: 0.04em;
+}
+.result-cursor a { color: var(--link); text-decoration: none; }
+.result-cursor a:hover { text-decoration: underline; }
+
+/* ======================================================================== */
+/* STAGE 4: the person and family redesign (docs/DESIGN.md)                 */
+/* ======================================================================== */
+
+/* ---- the generated summary sentence ------------------------------------ */
+/* One sentence under the h1, on the Reasonator pattern. It is the answer to
+   "who is this", so it is set at the reading size and given the measure, not
+   shrunk into a deck. It replaced a deck, a kin list and a "Held by several"
+   box, which between them ran to four blocks. */
+.summary { font: 400 var(--fs-18)/1.5 var(--font-text); color: var(--ink);
+  max-width: var(--w-text); margin: var(--s-2) 0 var(--s-4); }
+.summary b { font-weight: 600; }
+
+/* ---- the entity flag, as one chip that opens its own reason ------------ */
+/* Companies House puts its disclaimer in the furniture; Reasonator puts doubt
+   on the statement. Between them sits doubt about the ENTITY, and this is it:
+   one chip beside the name, in the evidence-uncertain pair that is already
+   contrast-checked, opening the span-and-gap measurement that used to be a
+   paragraph above every entry on the page. */
+.flag-chip { display: inline-block; margin: 0 0 var(--s-2); max-width: var(--w-text); }
+.flag-chip > summary { display: inline-flex; align-items: center; gap: var(--s-1);
+  font: 400 var(--fs-14)/1.45 var(--font-ui); color: var(--evidence-uncertain);
+  background: var(--evidence-uncertain-bg); border: 1px solid var(--evidence-uncertain);
+  border-radius: var(--radius); padding: var(--s-1) var(--s-2); cursor: pointer;
+  list-style: none; list-style-type: none; min-height: 24px; }
+/* The site's global `details > summary::before` puts a vermilion caret on
+   every disclosure, which on the chip read as part of the label. These two
+   carry their own affordance -- "why?" on the chip, a count on the readings. */
+.flag-chip > summary::marker { content: ""; }
+.flag-chip > summary::-webkit-details-marker { display: none; }
+details.flag-chip > summary::before, details.readings > summary::before,
+details.flag-chip[open] > summary::before, details.readings[open] > summary::before {
+  content: none; }
+/* "why?" rather than a bare question mark, which read as punctuation. */
+.flag-chip > summary::after { content: "why?"; font-style: italic; opacity: .75;
+  margin-inline-start: var(--s-1); }
+.flag-chip[open] > summary::after { content: "close"; }
+.flag-chip > summary:hover { background: var(--paper-sunk); }
+.flag-why { font: 400 var(--fs-16)/1.5 var(--font-text); color: var(--ink);
+  border-left: 2px solid var(--evidence-uncertain); padding: var(--s-2) 0 var(--s-2) var(--s-3);
+  margin-block-start: var(--s-2); max-width: var(--w-text); }
+
+/* ---- THE CLUSTER RAIL -------------------------------------------------- */
+/* Replaces the drag timebar. Set as a dated list, which is this site's one
+   shape for dated things: the span hangs in the margin, the sentence sits
+   beside it. The strip between them is drawn on the shared span of the whole
+   record, so a 140-year gap is literal empty space and a one-year cluster in
+   1502 is one tick at the far right.
+
+   THE ROW IS THE TARGET, at full height. The ticks inside it are ink, not
+   controls -- they were controls once, 1.5px wide where WCAG asks for 24. */
+.rail { margin: 0 0 var(--s-4); max-width: var(--w-page); }
+/* Both years sit in the TRACK's own grid cell, one at each end of it, so the
+   scale is measured by the same grid that draws the ticks rather than by a
+   padding guessed to match it. Two passes went wrong here: a guessed inset
+   put the late year at 52% of the page, and auto-placement stacked the two. */
+.rail-scale { display: grid; gap: 0 var(--s-4); margin: 0 0 var(--s-1);
+  grid-template-columns: minmax(0, var(--w-margin)) minmax(6rem, 1fr) 4rem minmax(0, 14rem);
+  max-width: none;   /* it is a <p>, and `p` carries the 68ch reading measure */
+  font: 400 var(--fs-14)/1.3 var(--font-ui); color: var(--ink-muted);
+  font-variant-numeric: lining-nums tabular-nums; }
+.rail-scale > span { grid-row: 1; grid-column: 2; }
+/* `:not(:first-child)` because a one-year record prints ONE year, and a lone
+   span is also the last one -- Dayhouse's 1433 sat at the right-hand end of
+   an axis whose only tick is at the left. */
+.rail-scale > span:last-child:not(:first-child) { justify-self: end; }
+.rail-list { list-style: none; margin: 0; padding: 0;
+  border-block: 1px solid var(--rule); }
+.rail-list > li + li { border-top: 1px solid var(--rule); }
+.rail-row { display: grid; align-items: center; gap: 0 var(--s-4);
+  grid-template-columns: minmax(0, var(--w-margin)) minmax(6rem, 1fr) 4rem minmax(0, 14rem);
+  padding: var(--s-2) var(--s-2) var(--s-2) 0; text-decoration: none; color: var(--ink);
+  min-height: 40px; }
+.rail-row:hover, .rail-row:focus-visible { background: var(--paper-sunk); }
+.rail-row.on { background: var(--paper-sunk); box-shadow: inset 2px 0 0 var(--accent); }
+.rail-when { text-align: right; font: 600 var(--fs-14)/1.3 var(--font-ui);
+  color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+/* Each row is a link, and R-04 keeps the accent off links: it marks only the
+   era the page is showing, its "you are here". */
+.rail-row.on .rail-when { color: var(--accent); }
+.rail-track { position: relative; display: block; height: 26px;
+  border-bottom: 1px solid var(--rule); }
+.rail-tick { position: absolute; bottom: 0; width: 2px; margin-inline-start: -1px;
+  background: var(--ink); opacity: .55; }
+.rail-row:hover .rail-tick, .rail-row.on .rail-tick { background: var(--accent); opacity: .9; }
+.rail-n { text-align: right; font: 600 var(--fs-14)/1.3 var(--font-ui);
+  color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.rail-what { font: 400 var(--fs-14)/1.35 var(--font-ui); color: var(--ink-muted); }
+.rail-foot { margin: var(--s-2) 0 0; font-size: var(--fs-14); }
+@media (max-width: 899px) {
+  /* The strip takes its own line: at 375 a 40px sliver of axis draws nothing.
+     The words keep the top line, which is what a reader came to the rail for.
+     No track column to sit over, so the two years take the full width --
+     pinned to `grid-column: 2` they landed in one cell and overprinted. */
+  .rail-scale { display: flex; justify-content: space-between; }
+  .rail-scale > span { grid-row: auto; grid-column: auto; }
+  .rail-row { grid-template-columns: auto 3.5rem 1fr; row-gap: var(--s-1);
+    padding: var(--s-2) 0; }
+  .rail-when { text-align: left; }
+  .rail-n { grid-column: 2; }
+  .rail-what { grid-column: 3; }
+  .rail-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ---- the secondary cut: subject, never a second axis ------------------- */
+.subject-row { display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: var(--s-1) var(--s-2); margin: 0 0 var(--s-4); max-width: var(--w-page); }
+.subject-lab { font: 400 var(--fs-14)/1.6 var(--font-ui); color: var(--ink-muted); }
+.subject-row .chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* ---- a column head that sorts, and says which way ---------------------- */
+.list-sort .sortable, th .sortable { color: var(--link); text-decoration: none;
+  display: inline-block; min-height: 24px; }
+.list-sort .sortable { padding: var(--s-1) var(--s-2); }
+.sortable.on { color: var(--accent); font-weight: 600; }
+.sort-arrow { margin-inline-start: 2px; }
+
+/* ---- THE ENTRY ROW, saying what happened ------------------------------- */
+/* `entries` has no title field, so the row is composed: the year in the
+   margin, then the act, the place it was enrolled at, and the first clause of
+   the text. The link text was the word "Entry". */
+.entries { list-style: none; margin: 0 0 var(--s-8); padding: 0; }
+.entry-row { display: grid; align-items: baseline; gap: 0 var(--s-6);
+  grid-template-columns: minmax(0, var(--w-margin)) minmax(0, var(--w-text));
+  padding: var(--s-3) 0; border-bottom: 1px solid var(--rule); }
+.entry-row:hover { background: color-mix(in srgb, var(--paper) 50%, transparent); }
+.entry-when { text-align: right; font: 600 var(--fs-14)/1.5 var(--font-ui);
+  color: var(--accent); font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.04em; }
+.entry-what { min-width: 0; }
+/* The act and the place: two facts, small caps, ahead of the words. Not a
+   badge each -- a run of coloured pills down a hundred rows is the generated
+   list-item look this redesign exists to undo. */
+.entry-act { font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted);
+  font-variant-caps: all-small-caps; letter-spacing: 0.04em; margin-inline-end: var(--s-2); }
+.entry-place { font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted);
+  margin-inline-end: var(--s-2); }
+.entry-link { font: 400 var(--fs-18)/var(--lh-text) var(--font-text);
+  color: var(--ink); text-decoration: none; }
+.entry-link:hover, .entry-link:focus-visible { color: var(--accent); text-decoration: underline;
+  text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.entry-apps { display: block; font: 400 var(--fs-14)/1.5 var(--font-ui);
+  color: var(--ink-muted); font-variant-caps: all-small-caps; letter-spacing: 0.04em; }
+/* TWO READINGS OF ONE WRIT, PRINTED ONCE. Discogs's "2 versions": a count
+   that opens. Never deleted -- both readings keep their permalinks in here. */
+.readings { display: block; margin-block-start: var(--s-1); }
+.readings > summary { font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--link);
+  cursor: pointer; min-height: 24px; display: inline-block; }
+.readings > summary::before { content: "\2304 "; }
+.readings ul { list-style: none; margin: var(--s-1) 0 0; padding: 0;
+  font-size: var(--fs-14); }
+.readings li { overflow-wrap: anywhere; }
+@media (max-width: 899px) {
+  .entry-row { display: block; }
+  .entry-when { display: block; text-align: left; margin-block-end: var(--s-1); }
+}
+
+/* ---- the apparatus, all of it below the reading ------------------------ */
+/* The entry list already ends on 32px of its own, so 64 here read as a hole
+   in the page on a two-entry record. */
+.apparatus { margin-block-start: var(--s-6); }
+.apparatus > .fold > summary { font: 400 var(--fs-16)/1.5 var(--font-ui); }
+
+/* ---- the caveat, once, in the furniture -------------------------------- */
+/* This is the yellow "Work in progress" banner's replacement. It was the
+   first coloured thing on every page and it said "don't trust this"; Companies
+   House does exactly this instead, in one grey line, once. */
+.footer-caveat { font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted);
+  margin: 0 0 var(--s-3); max-width: var(--w-text); }
+
+/* ---- THE FAMILY TABLE -------------------------------------------------- */
+/* ONE arrangement, not two. This page listed the same people twice -- "Members
+   in date order" and then "Members by forename", the second emitting 89
+   headings on Mortimer with OCR noise as peers ("Jobn x1" beside John,
+   "Vavassur", a byname) -- with a toggle between them. Date order survives as
+   the DEFAULT SORT of the one table; the forename grouping is gone. */
+.fam-table { width: 100%; border-collapse: collapse; margin: 0 0 var(--s-6);
+  font-size: var(--fs-16); }
+.fam-table th { text-align: left; font: 400 var(--fs-14)/1.5 var(--font-ui);
+  color: var(--ink-muted); font-variant-caps: all-small-caps; letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--ink); padding: var(--s-2) var(--s-3) var(--s-2) 0;
+  white-space: nowrap; }
+.fam-table th:last-child, .fam-table td:last-child { padding-inline-end: 0; }
+.fam-table td { border-bottom: 1px solid var(--rule); padding: var(--s-2) var(--s-3) var(--s-2) 0;
+  vertical-align: baseline; }
+.fam-table tbody tr:hover { background: var(--paper-sunk); }
+.fam-table .col-n, .fam-table .col-years { font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap; }
+.fam-table .col-n { text-align: right; }
+.fam-table .col-pick { width: 2rem; }
+.fam-name { font: 400 var(--fs-18)/1.4 var(--font-text); color: var(--link);
+  text-decoration: none; }
+.fam-name:hover { color: var(--accent); }
+.fam-table .col-noted { font-size: var(--fs-14); color: var(--ink-muted); }
+/* The member strip, kept because the owner asked for it twice ("i did
+   actually like the timeline thing for families", "i want to see the entry
+   marks on the timelines!"). Drawn on the corpus axis so two rows are
+   comparable, and dropped below 900px, where 40px of axis draws nothing. */
+.fam-table .col-when { width: 12rem; }
+.fam-strip { position: relative; display: block; height: 14px; }
+.fam-strip .rail-tick { opacity: .45; }
+.fam-table tbody tr:hover .fam-strip .rail-tick { background: var(--accent); opacity: .85; }
+@media (max-width: 899px) {
+  .fam-table .col-when, .fam-table th.col-when { display: none; }
+  .fam-table { font-size: var(--fs-14); }
+  .fam-name { font-size: var(--fs-16); }
+  /* THE TABLE IS TOLD ITS WIDTH. With the default `auto` layout the sum of
+     the columns' minimum content widths won the argument and the page ran
+     385px wide inside a 359px box -- a sideways scroll on a phone, which is
+     the one layout fault this site treats as a bug. */
+  .fam-table { table-layout: fixed; }
+  .fam-table th { white-space: normal; }
+  .fam-table th, .fam-table td { padding-inline-end: var(--s-2);
+    overflow-wrap: break-word; }
+  .fam-table .col-pick { width: 1.5rem; }
+  .fam-table .col-years { width: 5.4rem; }
+  .fam-table .col-n { width: 3rem; }
+  /* NO FIXED WIDTH FOR THE TITLES. It was 5.5rem, which is right at the
+     bottom of this band and wrong at the top: measured 2026-09-22 at 820px,
+     "chamberlain of england, chamberlain of king" rendered in 88px, about
+     thirteen characters a line and 104px tall, while the row had room to
+     spare. With table-layout: fixed the three columns above are pinned and
+     whatever is left is shared by the name and the titles, so the titles
+     get 88px at 600px and grow with the screen instead of staying there. */
+}
+@media (max-width: 40rem) {
+  /* FOUR COLUMNS DO NOT FIT A PHONE. Squeezed into 375 the name column came
+     out 130px wide and "John de Rither" wrapped over three lines, which is
+     worse than not printing the least-loaded column: on the Rither family
+     three rows of twenty-one carry a title at all. The column goes and its
+     sort link goes with it, because a sort on a column you cannot see is a
+     control with no state. The table stays a table -- no `display: block`
+     reflow, which takes the row-and-header relationship away from a screen
+     reader to buy a layout. */
+  .fam-table .col-noted, .fam-table th.col-noted { display: none; }
+}
+/* A family of one, or of five: the table is the table. No "structure for
+   large families" branch, because the branch was the bug. */
+.fam-note { font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted);
+  margin: 0 0 var(--s-4); max-width: var(--w-text); }
+/* WHAT BROUGHT A BORROWED NAME, in the summary sentence. Subordinate to
+   the name it annotates, not to the sentence: muted ink and the metadata
+   size, so a reader reads the names first and the warrants second. The
+   whole sentence is the title attribute. */
+.borrowed-why { color: var(--ink-muted); font-size: var(--fs-14); }
+.fam-foot { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6);
+  align-items: center; margin: 0 0 var(--s-8); }
+/* The one control on the family page that changes what a ROW MEANS, and the
+   honest claim about it. "Your view, never the data" used to sit beside the
+   alternate-spellings editor, which said the words and then changed nothing:
+   it belongs on the control that does. */
+.fam-view { font: 400 var(--fs-14)/1.5 var(--font-ui); color: var(--ink-muted); }
+
+/* A subject heading the printed index filed on this page, where a DIFFERENT
+   entry on the page states it. Kept, because the citation is real; marked,
+   because it is not a claim about this entry. Muted rather than struck
+   through: the row is uncertain, not withdrawn. */
+.filed a.filed-elsewhere { color: var(--ink-muted); text-decoration-style: dotted; }
+.filed .filed-mark { color: var(--ink-muted); font-size: var(--fs-14); vertical-align: super;
+  margin-inline-start: 0.1em; }
+
+/* The author's portrait, restored 1 November 2026. Square and flat, not
+   the original circle: R-96 removed the 50% radius and the elevation
+   token, and the anti-pattern list bans avatar circles. */
+.author-card { display: flex; gap: var(--s-4); align-items: flex-start; margin: var(--s-2) 0 var(--s-6); }
+.author-photo { flex: 0 0 auto; object-fit: cover; border: 1px solid var(--rule); }
+.author-card p { margin: 0; }
+@media (max-width: 40rem) { .author-card { flex-direction: column; } }
+
+/* ==== the AALT reader (/aalt): the owner's private way through AALT's
+   photographs. Its own components only; certainty in the evidence colours,
+   and the ruler's ticks blue for every tenth membrane, red for every fiftieth,
+   as AALT's own squares are. ==== */
+.aalt-form { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin-block: var(--s-4); }
+.aalt-form input { flex: 1 1 16rem; min-width: 0; }
+.aalt-form--bar { margin: 0; flex: 1 1 22rem; }
+.aalt-msg { color: var(--evidence-uncertain); }
+.aalt-hint, .aalt-keys, .aalt-note { color: var(--ink-muted); font-size: var(--fs-14); margin: 0; }
+.aalt-foot { margin-block-start: var(--s-6); }
+.aalt-reader { padding-inline: var(--s-4); }
+.aalt-bar { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.aalt-pos { margin: 0; flex: 1 1 22rem; }
+.aalt-c-exact { color: var(--evidence-exact); }
+.aalt-c-proposed { color: var(--evidence-inferred); }
+.aalt-c-estimated { color: var(--evidence-uncertain); }
+/* 44px: the site's touch-target height, which every button keeps. */
+.aalt-ruler { display: flex; gap: 1px; height: 44px; margin-block: var(--s-3); overflow: hidden; }
+.aalt-cell { flex: 1 1 0; min-width: 1px; padding: 0; border: 0; background: var(--rule); cursor: pointer; }
+.aalt-cell.exact { background: var(--evidence-exact-bg); }
+.aalt-cell.proposed { background: var(--evidence-inferred-bg); }
+.aalt-cell.t10 { border-top: 4px solid var(--link); }
+.aalt-cell.t50 { border-top: 4px solid var(--accent); }
+.aalt-cell.cur { background: var(--ink); }
+.aalt-band { flex: 0 0 auto; display: flex; align-items: center; padding: 0 var(--s-1); border: 0;
+  background: var(--paper-sunk); color: var(--ink-muted); font-size: var(--fs-14); white-space: nowrap; cursor: pointer; }
+.aalt-band.cur { color: var(--ink); text-decoration: underline; }
+.aalt-main { display: grid; grid-template-columns: minmax(0, 1fr) var(--w-rail); gap: var(--s-4); align-items: start; }
+.aalt-view { position: relative; overflow: hidden; height: calc(100vh - 13rem); min-height: 24rem;
+  background: var(--paper-sunk); cursor: grab; touch-action: none; }
+.aalt-view.dragging { cursor: grabbing; }
+.aalt-view:focus-visible { outline: 2px solid var(--accent); }
+.aalt-view img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; user-select: none; }
+.aalt-loading { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: var(--s-2);
+  color: var(--ink-muted); font-size: var(--fs-14); }
+.aalt-loading[hidden] { display: none; }
+.aalt-side { display: flex; flex-direction: column; gap: var(--s-3); }
+.aalt-turn, .aalt-tone, .aalt-confirm, .aalt-pin { display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; }
+.aalt-tone label { display: flex; align-items: center; gap: var(--s-1); font-size: var(--fs-14); }
+.aalt-confirm input { width: 5rem; }
+.aalt-pin input { flex: 1 1 8rem; min-width: 0; }
+.aalt-h { font-size: var(--fs-16); margin: var(--s-2) 0 0; }
+.aalt-strip { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.aalt-strip [aria-current="true"] { outline: 2px solid var(--accent); }
+.aalt-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--s-1) var(--s-3); margin: 0; font-size: var(--fs-14); }
+.aalt-facts dt { color: var(--ink-muted); }
+.aalt-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 899px) {
+  .aalt-main { grid-template-columns: 1fr; }
+  .aalt-view { height: 70vh; }
+}

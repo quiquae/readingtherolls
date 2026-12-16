@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- ONE PERSON'S PRINTED-INDEX CITATIONS.
+
+    The profile states what these amount to in a line. This is that line's
+    evidence: every citation the editors printed, under the spelling they
+    printed it, in the volume it stands in. A list belongs on a page that can
+    hold a list, not above the entries a reader came for. -#}
+{% block content %}
+<article class="ms pindex2">
+ <div>
+
+  <header class="page-head">
+    {{ macros.crumbs([('People', '/people'), (shown_name | whole_name, '')]) }}
+    <div class="kicker">The enrolled record · the printed index</div>
+    <h1>{{ shown_name | whole_name }}</h1>
+    <p class="deck"><b>{{ "{:,}".format(totals.citations) }}</b> citation{{ 's' if totals.citations != 1 }}
+      across <b>{{ totals.volumes }}</b> volume{{ 's' if totals.volumes != 1 }},
+      under <b>{{ totals.headwords }}</b> spelling{{ 's' if totals.headwords != 1 }}.</p>
+    {{ macros.person_subnav(per['slug'], 'index') }}
+  </header>
+
+  <h2>How the editors indexed this name</h2>
+  <p class="why">The General Index at the back of each printed volume is the
+  editors' own record of a name: the spelling they filed it under, the county,
+  the capacity, and the pages it stands on.
+  {%- if totals.separating %} {{ totals.separating }} volume{{ 's' if totals.separating != 1 }}
+  index{{ '' if totals.separating != 1 else 'es' }} two men of this name under one headword.
+  {%- else %} No volume's index separates two men of this name.{% endif %}</p>
+
+  <h2>The spellings</h2>
+  <ul class="cites">
+    {% for g in groups %}
+    <li><strong>{{ g.headword }}{% if g.forename %}, {{ g.forename }}{% endif %}</strong>{% if g.head_is_cut %} <span class="n" title="The printed index head breaks off here: the rest of the name was on the next line and the scan did not carry it over. The citation below is still real.">(head cut in the scan)</span>{% endif %}
+      {%- if g.county %} <span class="n">{{ g.county }}</span>{% endif %}
+      <span class="n">{% if g.citations %}{{ g.citations }} citation{{ 's' if g.citations != 1 }} in {{ g.n_volumes }} volume{{ 's' if g.n_volumes != 1 }}{% else %}listed, no page given{% endif %}</span>
+      {%- if g.notes %} <span class="n">{{ g.notes | join(', ') }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+
+  <h2>Volume by volume</h2>
+  <ul class="cites">
+    {% for c in citations %}
+    <li>
+      <strong>{{ c.headword }}{% if c.forename %}, {{ c.forename }}{% endif %}</strong>{% if c.head_is_cut %} <span class="n" title="The printed index head breaks off here: the rest of the name was on the next line and the scan did not carry it over. The citation below is still real.">(head cut in the scan)</span>{% endif %}
+      {%- if c.county %} <span class="n">{{ c.county }}</span>{% endif %}
+      {%- if c.note %} <span class="n">{{ c.note }}</span>{% endif %}
+      {%- if c.unread %} <span class="n">the editors' note here could not be read off the scan</span>{% endif %}
+      <span class="vol">
+      {%- if c.volume_href %}<a href="{{ c.volume_href }}">{{ c.volume | plain_dashes }}</a>{% else %}{{ c.volume | plain_dashes }}{% endif %},
+      {% if c.pages %}p. {{ c.pages | join(', ') }}{% else %}no page given{% endif %},
+      <a href="{{ c.scan_href }}" rel="nofollow noopener" target="_blank">the scan</a></span>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <div class="page-foot">
+    {{ macros.report_problem('person', per['slug']) }}
+  </div>
+ </div>
+</article>
+{% endblock %}

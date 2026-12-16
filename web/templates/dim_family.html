@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+
+{#
+  THE FAMILY PAGE, rebuilt to the Stage 4 wireframe (docs/DESIGN.md).
+
+  THE ONE NON-NEGOTIABLE: the same people are not listed twice. This page had
+  "Members in date order" and then "Members by forename", the same 25 people
+  in two groupings with a toggle between them -- and on Mortimer the second
+  emitted 89 headings with OCR damage standing as peers ("Jobn ×1" beside
+  John, "Petre" beside "Peter", and "Vavassur", which is a byname). One table
+  now, sortable by every column, date order its default.
+
+  AND IT LINKS TO ENTRIES. The measured fault that mattered most: a page
+  about a family with 474 entries contained zero links to any of them.
+
+  Gone with the second grouping: the alternate-spellings ✕remove / Add
+  editor ("Your view, never the data" -- so it changed nothing and told you
+  nothing), the four-field correction form from the top of the page, and the
+  "Possibly the same family (not merged)" section, which is now a clause in
+  the sentence under the name. It was 94 sections, 100 inputs and 36 phone
+  screens.
+#}
+
+{% block content %}
+{%- set fsort = fam_sort_state[0] %}{% set fdir = fam_sort_state[1] %}
+{%- set keep = (('all=1&') if hide_singles == false and members | length > 30 else '')
+   ~ (('with=' ~ with_value ~ '&') if with_value else '')
+   ~ (('drop=' ~ drop_value ~ '&') if drop_value else '')
+   ~ (('combine=0&') if not combine else '') -%}
+<article class="ms family2 page">
+
+  <header class="page-head">
+    {{ macros.crumbs([('People', '/people'), ('Families', '/families'), (label, '')]) }}
+    <h1>{{ label }}</h1>
+
+    {%- if n_split %}
+    {{ macros.flag_chip(n_split ~ (' record may hold several people' if n_split == 1 else ' records may hold several people'),
+       'One person record can pool two men of the same name a generation
+        apart. These ' ~ n_split ~ ' are flagged in the curated splits file;
+        each one is named on its own page, with the entries the reading rests
+        on.') }}
+    {%- endif %}
+
+    {#- WHO THESE PEOPLE ARE, in one sentence: how many, under what spellings,
+        in how many entries, over what years, and what several of them were.
+        It replaces the deck, the "Grouped by the sound of the surname" note,
+        the "Held by several / Knight 4 of them" box and the "Possibly the
+        same family" section. -#}
+    <p class="summary">
+      <b>{{ members | length }}</b> {{ 'person' if members | length == 1 else 'people' }}
+      {#- spelt_plain, not spellings: the forms the printed indexes REFUSE are
+          named in their own sentence below, and listing them here as well
+          made the page contradict itself two paragraphs apart. -#}
+      {%- set _sp = spelt_plain if spelt_plain is defined and spelt_plain else spellings %}
+      {#- "OTHER FORMS", NOT "OTHER SPELLINGS", and the grouping rule said
+          here rather than as a footnote below. A spelling of one name is a
+          CLAIM, and for most of these nothing makes it: of the 54 pairings
+          the biggest family pages named in words, the printed indexes could
+          speak to two. So the sentence says what the page is -- a sound
+          group -- and stops contradicting the caveat under it.
+          scripts/family_fold_pairs.py puts the unevidenced ones where a
+          curator can rule on them. -#}
+      {#- COUNTED AS SPELLINGS, NOT AS STRINGS. web.textfmt.spelling_exemplars
+          folds the suspension mark and the scan damage first, so `Burton` and
+          `Burton'` are one form here and not two, and names the English
+          before the Latin. -#}
+      {%- set _shown = spelt_shown if spelt_shown is defined and spelt_shown else _sp[:3] %}
+      {%- set _others = spelt_others if spelt_others is defined else (_sp | length - 3) %}
+      {#- A BORROWED NAME SAYS WHAT BROUGHT IT. Combining is a scholarly
+          claim and it was being made silently: the page printed the names
+          it had imported in the same breath as its own. Brief inline, a
+          few words; the whole sentence is in the title attribute. The
+          family's own spellings get nothing, because a page does not
+          explain its own surname to itself. `borrowed is defined` matches
+          how `spelt_shown` is guarded two lines up: one route renders this
+          template today and always passes the map, and the guard is what
+          stops a second caller failing here rather than reading plainly. -#}
+      {% if _shown %} filed here by the sound of the surname: {% for sp in _shown %}{{ sp }}{% if borrowed is defined and borrowed.get(sp) %} <span class="borrowed-why" title="{{ borrowed_why.get(sp, '') }}">({{ borrowed[sp] }})</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if _others > 0 %} and {{ _others }} other {{ 'form' if _others == 1 else 'forms' }}{% endif %}{% else %}named {{ label }}{% endif %},
+      in <b>{{ "{:,}".format(total_entries) }}</b> {{ 'entry' if total_entries == 1 else 'entries' }}{% if y0 %}{% if y1 and y1 != y0 %} between {{ y0 }} and {{ y1 }}{% else %} in {{ y0 }}{% endif %}{% endif %}.
+      {#- WHAT SEVERAL OF THEM WERE. It was a box headed "Held by several" with
+          "Knight 4 of them" in it, which is a heading doing arithmetic. Here
+          it is a clause, and the titles are pluralised, because "4 of them
+          were knight" is not a sentence. -#}
+      {%- if fam_titles %} {% for t in fam_titles[:3] %}{{ t.n_members }} were
+        <a href="/office/{{ t.slug }}">{{ t.title | plural_title }}</a>{% if not loop.last %}{{ ' and ' if loop.revindex == 2 else ', ' }}{% endif %}{% endfor %}.{% endif %}
+      {%- if similar and not preview %} Surnames that sound close but are filed apart:
+      {% for f in similar[:4] %}<a href="/family/{{ key }}?with={{ f.key }}" title="{{ f.refused or 'Combine them on screen to judge; nothing is saved' }}">{{ f.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+    </p>
+    {#- The grouping rule moved up into the sentence above, where it is the
+        first thing true of this page rather than a footnote to it. What is
+        left here is its consequence. -#}
+    <p class="fam-note">One page can hold more than one family. A research
+      aid, not a claim of kinship.
+      {%- if spelt_other %} The printed indexes seat
+      {% for s in spelt_other %}<span title="{{ s.why }}">“{{ s.name }}”</span>{% if not loop.last %}, {% endif %}{% endfor %}
+      apart from {{ label }}, under different counties.{% endif %}</p>
+  </header>
+
+  {%- if preview %}
+  <p class="fam-note">Preview of {{ merge_keys | length }} families combined
+    (nothing saved). <a href="/family/{{ key }}">Back to {{ label }}</a></p>
+  {%- endif %}
+
+  {#- WHEN THE NAME APPEARS. The person page's rail, at the family's scale. -#}
+  {{ macros.cluster_rail(fam_clusters, '/family/' ~ key,
+       date_from=request.query_params.get('date_from', ''),
+       date_to=request.query_params.get('date_to', ''),
+       label="this family's entries") }}
+
+  {#- WHO THEY ARE: ONE TABLE, every column sortable. -#}
+  <form id="cmp-form" action="/compare" method="get">
+  <span id="members"></span>
+  <div class="list-head">
+    {#- SAY WHICH COUNT THIS IS. The head above states 25 people, being 25
+        person records; this table has 21 rows, being 21 identity clusters,
+        because spelling variants merge into one row and the rows say so
+        ("2 spellings"). Both numbers were true and neither was labelled, so
+        the page stated two different counts of "people" -- the exact fault
+        R-58 exists to prevent, reintroduced by a redesign that was trying to
+        remove a duplicate list. -#}
+    <h2 class="list-count" id="members-h"><b>{{ roster | length }}</b>
+      {{ 'person' if roster | length == 1 else 'people' }}{% if windowed %}
+      whose years cross these{% endif %}{% if hide_singles %}{{ ',' if windowed }}
+      named in 2 or more entries{% endif %}{% if roster | length != members | length %},
+      after merging the spellings of one name{% endif %}</h2>
+    {#- NO SORT ROW HERE. The column heads below ARE the sort control, and a
+        second copy of it above the table is the same duplication this page
+        was rebuilt to remove. -#}
+  </div>
+  <table class="fam-table">
+    <thead><tr>
+      <th class="col-pick"><span class="visually-hidden">Compare</span></th>
+      <th>{{ macros.sort_head('name', 'Name', 'asc', fam_sort_state, '/family/' ~ key, keep) }}</th>
+      <th class="col-years">{{ macros.sort_head('years', 'Years', 'asc', fam_sort_state, '/family/' ~ key, keep) }}</th>
+      <th class="col-when"><span class="visually-hidden">Entries over time</span></th>
+      <th class="col-n">{{ macros.sort_head('entries', 'Entries', 'desc', fam_sort_state, '/family/' ~ key, keep) }}</th>
+      <th class="col-noted">{{ macros.sort_head('noted', 'Noted as', 'asc', fam_sort_state, '/family/' ~ key, keep) }}</th>
+    </tr></thead>
+    <tbody>
+    {%- for t in roster %}
+      <tr>
+        <td class="col-pick"><input type="checkbox" class="cmp-pick" name="people" value="{{ t.slug }}" aria-label="Select {{ t.name }} to compare"></td>
+        <td><a class="fam-name" href="/person/{{ t.slug }}">{{ t.name | whole_name }}</a>
+          {#- "may be 1 people" was printed on 424 of the 1,608 envelopes in
+              data/aalt/person_splits.csv, which is ungrammatical and also says
+              nothing: a record that may be one person is the ordinary case.
+              The file pairs an envelope with each MEMBER identified inside it,
+              so one member row means the record holds that member and whatever
+              is left, which is more than one person but not a number the data
+              gives. At one, say what the tooltip says; above one, count. -#}
+          {%- set _n = (member_splits.get(t.slug) or [])|length %}
+          {%- if _n %} <span class="badge badge-uncertain" title="One record that may hold more than one person (curated splits file).">{% if _n == 1 %}may be more than one person{% else %}may be {{ _n }} people{% endif %}</span>{% endif %}
+          {%- if t.inferred and mark_inferred %} <span class="badge badge-inferred" title="Named through a relative, not in their own right.">inferred</span>{% endif %}
+          {%- if t.spellings > 1 %} <span class="n" title="Spellings the machine reads as one person">{{ t.spellings }} spellings</span>{% endif %}</td>
+        {#- R-89, and through the same macro as the column below it rather
+            than a second copy of the same three conditions. -#}
+        <td class="col-years">{% if t.from %}{{ macros.daterange(t.from, t.to or t.from) }}{% else %}<span class="n">undated</span>{% endif %}</td>
+        <td class="col-when">
+          {%- if t.series and fam_span %}
+          {%- set c0 = fam_span[0] %}{% set cw = (fam_span[1] - c0) or 1 %}
+          <span class="fam-strip" aria-hidden="true">
+          {%- set pk = (t.series | map(attribute='n') | max) %}
+          {%- for y in t.series %}<span class="rail-tick" style="left:{{ '%.3f' | format((y.key - c0) * 100.0 / cw) }}%;height:{{ '%.0f' | format(30 + 70 * ((y.n / pk) ** 0.5)) }}%"></span>{% endfor %}
+          </span>
+          {%- endif %}</td>
+        <td class="col-n">{{ "{:,}".format(t.n) }}</td>
+        <td class="col-noted">{% for x in t.noted[:2] %}{{ x | lower }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      </tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+  <div class="cmp-bar">
+    <span class="muted" id="cmp-count" aria-live="polite">Tick two people, then compare their entries side by side</span>
+    <button type="submit" class="btn btn-small">Compare selected</button>
+  </div>
+  </form>
+
+  <p class="fam-note">First to last dated entry for each, not a lifetime and
+    not a family tie: the rolls call a man someone's son in an entry, and each
+    person page names the entry that says so.
+    {%- if roster_overlap and roster_overlap.n %} {{ roster_overlap.n }} of the
+    {{ roster_overlap.dated }} dated here run across another member's years,
+    which a family of any size will.{% endif %}
+    {%- if n_inferred and not mark_inferred %} {{ n_inferred }} are named through
+    a relative rather than in their own right.{% endif %}
+    {%- if n_outside %} {{ n_outside }} more are in this family and not in these
+    years. <a class="link-quiet" href="/family/{{ key }}">Whole record</a>{% endif %}</p>
+
+  <div class="fam-foot">
+    {%- if hide_singles %}
+    <a class="link-quiet" href="{{ show_all_url }}">Show the {{ n_singles | count_of('person', 'people') }} named once</a>
+    {%- elif members | length > 30 %}
+    <a class="link-quiet" href="{{ collapse_url }}">Hide the {{ n_singles | count_of('person', 'people') }} named once</a>
+    {%- endif %}
+    {#- THE AUTOCOMBINE TOGGLE SURVIVES, as one link rather than a chip with
+        three sentences of explanation beside it. It is the only control on
+        this page that changes what a row MEANS -- whether Bartholomeus and
+        Bartholomew are one row or two -- so a reader comparing generations
+        needs it, and it is honest about being a view. -#}
+    <span class="fam-view">{% if combine %}Spellings the machine reads as one
+      person are folded together. <a class="link-quiet" href="{{ combine_url }}">Show
+      every spelling separately</a>{% else %}Every spelling is shown separately.
+      <a class="link-quiet" href="{{ combine_url }}">Fold the spellings the machine
+      reads as one person</a>{% endif %} Your view, not the record.</span>
+    {%- if has_edits %}<a class="link-quiet" href="{{ reset_url }}">↺ Reset to the original {{ label }} family</a>{% endif %}
+  </div>
+
+  {#- THE LINK THIS PAGE DID NOT HAVE. Ten entries in the same shape the
+      person page prints, and a way to the rest. -#}
+  {%- if fam_entries and fam_entries.entries %}
+  <section aria-labelledby="fam-entries-h">
+    <div class="list-head">
+      {#- STATE THE RELATION, not a second bare number. The head says 474
+          entries for the family; this list holds 306, being those that name
+          the people shown. A reader met 474 and then 306 with nothing joining
+          them, which is R-58's fault in its other form: not one count stated
+          twice, but two counts of different things stated as if the same. -#}
+      <h2 class="list-count" id="fam-entries-h"><b>{{ "{:,}".format(fam_entries.total) }}</b>{%
+        if total_entries and total_entries != fam_entries.total %} of the {{ "{:,}".format(total_entries) }}{% endif %}
+        {{ 'entry' if (total_entries or fam_entries.total) == 1 else 'entries' }} naming these people{% if request.query_params.get('date_from') %}, in these years{% endif %}</h2>
+    </div>
+    <ol class="entries">
+      {%- for e in fam_entries.entries %}
+      <li class="entry-row" data-year="{{ e.year or 0 }}">
+        <span class="entry-when">{{ e.year or "Undated" }}</span>
+        <span class="entry-what">
+          {%- if e.type and e.type != 'other' %}<span class="entry-act">{{ macros.type_label(e.type) }}</span>{% endif %}
+          {%- if e.place %}<span class="entry-place">{{ e.place }}</span>{% endif %}
+          <a class="entry-link" href="/entry/{{ e.slug }}">{{ e.text }}</a>
+          {%- if e.readings %}<details class="readings"><summary>{{ e.readings | length + 1 }} readings</summary>
+            <ul><li><a href="/entry/{{ e.slug }}">{{ e.slug }}</a> <span class="n">this one</span></li>
+            {%- for r in e.readings %}<li><a href="/entry/{{ r.slug }}">{{ r.slug }}</a></li>{% endfor %}</ul></details>{% endif %}
+        </span>
+      </li>
+      {%- endfor %}
+    </ol>
+    <p class="fam-note"><a href="/search?q={{ label | urlencode }}">Search the rolls for {{ label }} →</a></p>
+  </section>
+  {%- endif %}
+
+  {%- if married_in %}
+  <section aria-labelledby="married-h">
+    <div class="list-head">
+      <h2 class="list-count" id="married-h"><b>{{ married_in | length }}</b> married into this family</h2>
+    </div>
+    <p class="fam-note">Women who kept their own surname. They appear under
+      both names, here and on their natal family page.</p>
+    <table class="fam-table">
+      <tbody>
+      {%- for w in married_in %}
+        <tr><td><a class="fam-name" href="/person/{{ w.slug }}">{{ w.name }}</a></td>
+          <td class="col-years">{{ macros.daterange(w.date_min, w.date_max) }}</td>
+          <td class="col-n">{{ "{:,}".format(w.entry_count or 0) }}</td></tr>
+      {%- endfor %}
+      </tbody>
+    </table>
+  </section>
+  {%- endif %}
+
+  <div class="page-foot">
+    {#- BOTH CORRECTION CHANNELS, AT THE FOOT. The capability is kept -- "i do
+        think suggest a correction or something is useful" -- and what changed
+        is only that it has stopped sitting above the people it is about. One
+        is about the GROUPING (join these, take that one out), the other about
+        anything else on the page. -#}
+    {%- if spellings or similar %}
+    <section class="flag-section" aria-labelledby="curate-h">
+      <details class="fold" id="curate-h">
+        <summary>Suggest a correction to this grouping</summary>
+        <div class="body">
+        <p class="note">One form for both directions: name a surname that
+          belongs with these and should be joined, or one of the spellings
+          here that does not belong.</p>
+        <form class="flag-form" action="/merge-request" method="post">
+          <div class="hp-field" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+          <input type="hidden" name="kind" value="family">
+          <input type="hidden" name="subject" value="{{ label }} ({{ key }})">
+          <label for="ftarget">Which surname?</label>
+          <input type="text" id="ftarget" name="target" list="fam-curate" required
+                 placeholder="e.g. Warenne" autocomplete="off">
+          <datalist id="fam-curate">
+            {% for sp in spellings %}<option value="{{ sp }}"></option>{% endfor %}
+            {% for f in similar %}<option value="{{ f.label }}"></option>{% endfor %}
+          </datalist>
+          <label for="fnote">What should happen?</label>
+          <textarea id="fnote" name="note" rows="2" maxlength="1000"
+            placeholder="e.g. join it, these are one family; or: this one is a different family, take it out."></textarea>
+          <label for="fcontact">Your email <span class="muted">(optional, only to ask a follow-up)</span></label>
+          <input type="email" id="fcontact" name="contact" maxlength="200">
+          <button type="submit"><span>Send suggestion</span></button>
+        </form>
+        </div>
+      </details>
+    </section>
+    {%- endif %}
+    {{ macros.report_problem('family', report_slug, heading='Report a problem with this page') }}
+  </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('/static/js/compare.js') }}" defer></script>
+{% endblock %}

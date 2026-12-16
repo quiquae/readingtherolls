@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- THE FORMS OF THE RECORD: the series held here and the kinds of act
+    enrolled in them, every figure a live count with a real example. -#}
+{% block content %}
+<article class="ms doctypes2">
+ <div>
+
+  <header class="page-head">
+    <div class="kicker">The record</div>
+    <h1>Document types in the rolls</h1>
+    <p class="deck"><span class="mono">{{ roll_meta|length }}</span> series, <span class="mono">{{ "{:,}".format(total) }}</span> classified entries across <span class="mono">{{ types|length }}</span> kinds of act</p>
+    {{ macros.family_tabs('records', 'document-types') }}
+  </header>
+
+  <p class="why">This page lists the record series held here and the kinds of
+  act recorded in them, each counted from the corpus as the page loads, with a
+  real example of each act. The notes on each series are written for this site; for the
+  standard scholarly account of these forms, see the guides linked below.</p>
+
+  <h2>The record series</h2>
+  <p>The chancery copied (“enrolled”) the crown's important letters onto
+  membranes sewn into long rolls, one roll or more for each regnal year. {{ roll_meta|length }} series
+  are held here:</p>
+  <div class="series">
+    {% for r in roll_meta %}
+    <div>
+      {#- The name is now the link. Every outbound link in this block used to
+          go to /search?roll=, which robots.txt refuses, so the page that
+          explains the record series led nowhere a crawler could follow and
+          nowhere a reader could read one. -#}
+      <h3><a href="/series/{{ r.code }}">{{ r.name }}</a>{% if r.series %} <span class="n">{{ r.series }}</span>{% endif %}</h3>
+      {% if r.note %}<p class="n">{{ r.note }}</p>{% endif %}
+      <a class="n" href="/search?roll={{ r.code }}">{{ "{:,}".format(r.n) }} entries →</a>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="note">Standard guides to these forms:
+    {% for g in guides %}<a href="{{ g.url }}" rel="external">{{ g.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+
+  <h2>What the entries do</h2>
+  <p>Each entry is classified by the act it records, from the opening formula
+  (“Grant to…”, “Pardon to…”, “Commission to…”): the commonest first.</p>
+  <ul class="kinds">
+    {% for t in types %}
+    {#- The label goes to the definition, not to a search. This page names 38
+        acts and every name used to link /search?etype=, which robots.txt
+        refuses: a reader who did not know what a Recognisance was had
+        nowhere to find out, and a crawler had nowhere to go. -#}
+    <li><span><a href="/glossary/{{ t.code }}">{{ t.label }}</a> <span class="n">{{ "{:,}".format(t.n) }}</span></span>
+      {% if t.example %}<a class="ex" href="/entry/{{ t.example }}">example{% if t.example_date %}, <span class="nb">{{ t.example_date | long_date }}</span>{% endif %} →</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+ </div>
+</article>
+{% endblock %}

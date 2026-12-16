@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block title %}{{ id.name }}{% if id.y0 %}, named {{ id.y0 }}{% if id.y1 and id.y1 != id.y0 %} to {{ id.y1 }}{% endif %}{% endif %} - {{ site_name or "Reading the Rolls" }}{% endblock %}
+
+{#
+  THE PERSON PAGE, rebuilt to the Stage 4 wireframe (docs/DESIGN.md).
+
+  A first-time visitor must know, within ten seconds and without scrolling:
+  WHO this is, WHEN they appear, WHAT they did, and WHERE to click next. So
+  the page is, in order:
+
+    who     the name, one flag where the record is doubtful, and one
+            generated sentence (the Reasonator pattern)
+    when    the cluster rail: the entries' own buckets, not a decade grid
+    what    the entry rows, each saying what happened rather than "Entry"
+    next    the entry links themselves, and the tabs
+
+  EVERYTHING ELSE IS BELOW THE LIST. The apparatus this page used to open
+  with -- the life chart, the kin, the spellings, the sort controls for two
+  rows, the correction forms -- is either in the sentence, on the Connections
+  tab, folded under the list, or gone. What it was costing: 26 phone screens
+  for a man with 146 entries and 4.1 for a man with two.
+#}
+
+{% block content %}
+{# One query fragment, reused by every sort link, every rail row and the pager,
+   so a narrowed window, an appellation and an act type survive a re-sort or a
+   page turn. #}
+{%- set keep = (('date_from=' ~ q.date_from ~ '&') if q.date_from else '')
+   ~ (('date_to=' ~ q.date_to ~ '&') if q.date_to else '')
+   ~ (('type=' ~ (q.type | urlencode) ~ '&') if q.type else '')
+   ~ (('app=' ~ (q.app | urlencode) ~ '&') if q.app else '') -%}
+<article class="ms person2 page">
+
+  <header class="page-head person-head">
+    {{ macros.crumbs([('People', '/people'), (id.name, '')]) }}
+    <h1>{{ id.name }}</h1>
+
+    {#- THE DOUBT ABOUT THE ENTITY, as one chip that opens its own reason.
+        The reason text is the span-and-gap measurement that used to be a
+        paragraph above every entry: "142 years under one name. These entries
+        span 142 years. Nothing at all for 140 years in the middle." Shown,
+        not written -- the rail below draws the same argument. -#}
+    {#- NOT A PERSON AT ALL, which outranks every doubt below it. The
+        entry page has always printed this ruling; the person page never
+        inherited it, so /person/norman-conquest read as a man with 71
+        mentions. 1,184 people are of this shape, measured 2026-10-10.
+        See web.spine.only_in_non_records. -#}
+    {%- if not_a_record %}
+    {%- set _nr %}Every mention is in {% if not_a_record == 'paratext' %}the publisher's own matter, not the rolls. Often a line in a printed bibliography.{% elif not_a_record == 'damaged' %}text too broken to read as a record.{% else %}text this site does not count as a record.{% endif %}{% endset %}
+    {{ macros.flag_chip('probably not a person', _nr) }}
+    {%- elif id.unidentified %}
+    {{ macros.flag_chip('one name, not one person',
+       'Entries naming a ' ~ id.name ~ ' whom the rolls do not further identify,
+        gathered in one record. Read it as a name in the calendars, never as a
+        biography.') }}
+    {%- elif conflation %}
+    {%- set _why %}{{ conflation.headline.rstrip('.') }}.{% if conflation.span %} These entries span {{ conflation.span }} years.{% endif %}{% if conflation.silence %} Nothing at all for {{ conflation.silence }} years in the middle.{% endif %}{% if conflation.death_bound %} Dead by {{ conflation.death_bound[:4] }}{% if conflation.after_death %}, yet {{ conflation.after_death }} entries carry later dates{% endif %}.{% endif %} The clusters below are where the record itself divides.{% endset %}
+    {{ macros.flag_chip('possibly several people', _why) }}
+    {%- elif id.name_inferred %}
+    {{ macros.flag_chip('surname inferred',
+       'Named in the rolls only through a relationship ("the wife of ..."). The
+        surname is ours, not the record\'s, so treat the identity as inferred.') }}
+    {%- endif %}
+
+    {#- WHO THIS IS, IN ONE SENTENCE, assembled from data. It replaces the
+        deck, the kin list that stood at the top of the page and the "Held by
+        several" box. -#}
+    {{ macros.summary_line(summary, id.name) }}
+
+    {%- if id.verified or id.religious %}
+    <p class="labels">
+      {% if id.verified %}<span class="badge badge-exact" title="Checked and confirmed by the site author.">verified</span>{% endif %}
+      {% if id.religious %}<span class="label" title="Holds a religious office.">religious</span>{% endif %}
+    </p>
+    {%- endif %}
+  </header>
+
+  {#- WHEN THEY APPEAR. The entries' own buckets: split where the years gap
+      and where the subject mix shifts. A decade was rejected -- "a decade
+      doesn't say anything about how we group events" -- and a reign is fifty
+      years wide. Each row filters the list. -#}
+  {{ macros.cluster_rail(clusters, here,
+       date_from=q.date_from, date_to=q.date_to,
+       hidden=([('app', q.app)] if q.app else []) + ([('type', q.type)] if q.type else []),
+       label="these entries") }}
+  {{ macros.subject_filter(subjects, here, active=q.type, total=id.n_entries,
+       keep=(('date_from=' ~ q.date_from ~ '&') if q.date_from else '')
+          ~ (('date_to=' ~ q.date_to ~ '&') if q.date_to else '')
+          ~ (('app=' ~ (q.app | urlencode) ~ '&') if q.app else '')) }}
+
+  {#- The door into the full search for this person rode on the timebar's
+      foot ("More filters in the search ->") and came off with it. It is a
+      real destination -- the only place a reader can stack filters -- so it
+      sits at the end of the tab row, where every other sub-page of this
+      person already is. -#}
+  {{ macros.person_subnav(id.slug, 'profile', search_href=search_href,
+       entries=id.n_entries) }}
+
+  {#- WHAT THEY DID. -#}
+  {#- after the list's own count: "1 entry", never "1 entries" -#}
+  {% set _ent = 'entry' if entries.total == 1 else 'entries' %}
+  {% set _cap %}{% if q.app %}{{ _ent }} calling this person “{{ q.app }}”{% elif q.type %}{{ macros.type_label(q.type) | lower }} {{ _ent }}{% elif windowed %}{{ _ent }} in these years{% else %}{{ _ent }} across the whole record{% endif %}{% endset %}
+  {{ macros.entry_rows(entries, here, keep=keep, state=sort_state,
+       caption=_cap, columns=columns, link_qs='person=' ~ id.slug) }}
+
+  {#- THE APPARATUS, all of it below the reading. Each fold names what is
+      behind it and carries its count, so a reader can tell from the closed
+      door whether to open it. -#}
+  <div class="folds apparatus">
+    {% if offices %}
+    <details class="fold"><summary>Offices held <span class="n">{{ offices | length }}</span></summary>
+      <div class="body chip-row">
+        {% for o in offices %}<a class="chip" href="/office/{{ o.slug }}?holder={{ id.slug | urlencode }}#h-{{ id.slug }}">{{ o.name | sentence_case }} <span class="n">{{ o.n }}</span></a>{% endfor %}
+      </div>
+    </details>
+    {% endif %}
+    {% if holdings %}
+    <details class="fold"><summary>Holdings <span class="n">{{ holdings | length }}</span></summary>
+      <div class="body chip-row">
+        {% for h in holdings %}<span class="chip">{{ h.label }} <span class="n">{{ h.n }}</span></span>{% endfor %}
+      </div>
+    </details>
+    {% endif %}
+    {% if appellations %}
+    <details class="fold"><summary>Styled <span class="n">{{ appellations | length }} ways</span>{% if q.app %} <span class="n">showing “{{ q.app }}”</span>{% endif %}</summary>
+      <div class="body chip-row">
+        {% for a in appellations %}
+        <a class="chip{{ ' on' if q.app == a.a }}" href="{{ here }}?app={{ a.a|urlencode }}"{% if q.app == a.a %} aria-current="true"{% endif %}>{{ a.a }} <span class="n">{{ a.n }}</span></a>
+        {% endfor %}
+        {% if q.app %}<a class="chip" href="{{ here }}">every styling</a>{% endif %}
+        <p class="note">How the rolls style this person. Each is a filter on the entries above.</p>
+      </div>
+    </details>
+    {% endif %}
+    {% if variants %}
+    <details class="fold"><summary>Spelt <span class="n">{{ variants | length | count_of('way') }}</span></summary>
+      <div class="body">{% for v in variants %}{{ v.name }} <span class="n">{{ v.n }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+    </details>
+    {% endif %}
+    {% if aliases %}
+    <details class="fold"><summary>Also recorded as <span class="n">{{ aliases | length }}</span></summary>
+      <div class="body">{% for al in aliases %}<a href="/person/{{ al.slug }}">{{ al.name }}</a>: <span class="why">{{ al.why }}</span>{% if not loop.last %}<br>{% endif %}{% endfor %}</div>
+    </details>
+    {% endif %}
+    {% if places %}
+    <details class="fold"><summary>Enrolled at <span class="n">{{ places | length | count_of('place') }}</span></summary>
+      <div class="body">{% for pl in places %}<a href="/place/{{ pl.slug }}">{{ pl.name }}</a>{% if pl.county %} <span class="n">{{ pl.county }}</span>{% endif %} <span class="n">{{ pl.n }}</span>{% if not loop.last %}, {% endif %}{% endfor %}
+        <p class="note">Where the chancery sat when the entry was enrolled, which is where the king was, not where this person was.</p></div>
+    </details>
+    {% endif %}
+    {% if associates %}
+    <details class="fold"><summary>Named alongside <span class="n">{{ associates | length }} people</span></summary>
+      <div class="body">{% for a in associates %}<a href="/person/{{ a.slug }}">{{ a.name }}</a> <a class="n" href="/person/{{ id.slug }}/entries?with={{ a.slug }}" title="The entries naming both">{% if a.y0 %}{{ a.y0 }}{% if a.y1 and a.y1 != a.y0 %} to {{ a.y1 }}{% endif %}, {% endif %}{{ a.n }} together</a>{% if not loop.last %}, {% endif %}{% endfor %}
+        {#- The connections page is a tab in the subnav above, so this used
+            to offer it twice under two wordings ("connections" and "Every
+            connection, with its evidence"). The note keeps the SENTENCE,
+            because what is over there is worth knowing, and drops the second
+            link. -#}
+        <p class="note">Named in the same entries, the most distinctive pairings first. Every connection, with the entry it was read from, is on the connections tab above.</p></div>
+    </details>
+    {% endif %}
+    {%- set _ties = (family | selectattr('key', 'equalto', 'ties') | list | first) if family else none %}
+    {% if _ties and _ties.people %}
+    <details class="fold"><summary>Other ties <span class="n">{{ _ties.people | length }}</span></summary>
+      <div class="body"><ul class="rel-list">
+        {% for x in _ties.people %}
+        <li>{{ x.role }}{% if x.named %} {% if x.href %}<a href="{{ x.href }}">{{ x.name }}</a>{% else %}{{ x.name }}{% endif %}{% endif %}{% if x.also_spelled %} <span class="n">also spelled {{ x.also_spelled }}</span>{% endif %} {{ macros.rel_source(x) }}{% if x.uncertain %} <span class="badge badge-uncertain">uncertain reading</span>{% endif %}</li>
+        {% endfor %}
+      </ul></div>
+    </details>
+    {% endif %}
+    {% if successions %}
+    <details class="fold"><summary>Successions <span class="n">{{ successions | length }}</span></summary>
+      {#- 30 of the 2,545 successions carry no year, and `{{ s.year }}`
+          printed the word "None" at a reader: "Successions 16 None Henry de
+          Percy succeeds Henry de Percy". "undated" is what the rest of the
+          site says when it does not know. -#}
+      <div class="body">{% for s in successions %}<a href="/entry/{{ s.slug }}">{{ s.year or 'Undated' }}</a> {{ s.son }} succeeds {{ s.father }}{% if s.act %} <span class="n">({{ s.act }})</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>
+    </details>
+    {% endif %}
+    {% if authority or id.odnb or id.wikidata %}
+    <details class="fold"><summary>Beyond the rolls <span class="n">{{ (authority.candidates | length if authority else 0) + (1 if id.odnb else 0) + (1 if id.wikidata else 0) }}</span></summary>
+      <div class="body">
+        {% if authority %}
+        <ul class="mini-list authority-list">
+        {% for c in authority.candidates %}
+          <li><a href="{{ c.uri }}" rel="nofollow noopener" target="_blank">{{ c.label }}</a>{% if c.years %} <span class="n">{{ c.years }}</span>{% endif %}{% if c.description %} <span class="why">{{ c.description }}</span>{% endif %} <span class="badge badge-{{ c.match }}" title="{{ 'The lifespan recorded there cannot meet the years these entries run over.' if c.meets == false else 'Matched by name and dates. A lead to check, not an asserted identity.' }}">match: {{ c.match }}</span></li>
+        {% endfor %}
+        </ul>
+        <p class="note">Matched by name and dates against Wikidata; several is normal for one name. Leads to check, not findings.</p>
+        {% endif %}
+        {% if id.odnb or id.wikidata %}
+        <p>{% if id.odnb %}<a href="{{ id.odnb }}" rel="nofollow noopener" target="_blank">Oxford DNB</a>{% endif %}{% if id.odnb and id.wikidata %}, {% endif %}{% if id.wikidata %}<a href="{{ id.wikidata }}" rel="nofollow noopener" target="_blank">Wikidata</a>{% endif %}</p>
+        {% endif %}
+      </div>
+    </details>
+    {% endif %}
+    {#- A FOLD OF ITS OWN, named for what is in it. Put inside "Beyond the
+        rolls" it was unfindable: a reader who never opens that door never
+        learns that Le Neve names this person at all, which is the fault
+        test_the_register_cross_references_are_read_without_opening_anything
+        was written for. A fold is honest only when its closed state says
+        what is behind it. -#}
+    {% if authority and authority.biography %}
+    <details class="fold"><summary id="bio-h">In the biographical registers <span class="n">{{ authority.biography | length }}</span></summary>
+      <div class="body">
+        <ul class="rel-list">
+        {% for b in authority.biography %}
+          <li><a href="{{ b.url }}" rel="nofollow noopener" target="_blank">{{ b.name }}</a>{% if b.offices %} <span class="n">{{ b.offices }}</span>{% endif %} <span class="badge badge-{{ b.match or 'inferred' }}">match: {{ b.match or 'inferred' }}</span></li>
+        {% endfor %}
+        </ul>
+        <p class="note">Le Neve, Fasti Ecclesiae Anglicanae (1854, public domain), matched by office, place and date. A checkable identification, not an asserted one.</p>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+
+  <div class="page-foot">
+    {% if cite %}{{ macros.citation_block(cite) }}{% endif %}
+    {{ macros.report_problem('person', id.slug, heading='Suggest a correction',
+        about='Something wrong on this page -- a date, a place, an identity wrongly
+               combined or wrongly split? Say so here and it goes to the review queue.') }}
+  </div>
+</article>
+{% endblock %}

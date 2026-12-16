@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms doc2">
+ <div>
+<div class="prose">
+<header class="page-head"><h1>How to cite</h1></header>
+
+<h2>What this site is</h2>
+<p><strong>{{ site_name }}</strong> is a research tool built on the
+printed calendars of medieval England's royal records{% if meta.series %}, covering
+{% for s in meta.series %}{% if loop.last and not loop.first %} and {% elif not loop.first %}, {% endif %}the <em>{{ s.name }}</em>{% endfor %}{% endif %},
+{% if meta.has_ref %}as published on <a href="https://reference.example.org" rel="external">the reference edition</a> (REF) and, for volumes REF does not hold, machine-read from
+public-domain scans at {{ macros.scan_archives(meta.scan_archives) }}{% else %}machine-read from
+public-domain scans of the printed volumes at
+{{ macros.scan_archives(meta.scan_archives) }}{% endif %}. We do not re-translate the rolls; the printed
+calendars remain the canonical scholarly editions. Every entry page links to
+the scan it was read from.</p>
+{{ macros.iowa_acknowledgement(meta.scan_archives) }}
+
+{#- The corpus, cited with the SAME control every entry, person, place, volume
+    and reign page carries, rather than a blockquote typed out here that could
+    drift from them. Every one of them is built by web.citations, so the shape
+    a reader learns once holds everywhere. -#}
+</div>
+{{ macros.citation_block(cite, how=False) }}
+<div class="prose">
+<p>Every entry, person, place, volume and reign page carries the same block,
+filled in for that record. It names the printed volume, this site and the day
+the corpus was built, and the dates, places and people here are rebuilt
+with it, so the build day says which version you quoted; an access date alone
+does not.</p>
+<p><strong>For scholarly work, cite the source page and the printed volume and
+membrane alongside this site.</strong> Dates marked <em>inferred</em> were
+worked out from regnal years and feast days, and dates marked
+<em>uncertain</em> could not be read reliably; check both against the source
+before relying on them.</p>
+
+<h2>Derived data</h2>
+<p>Anything this site adds to the calendar text (dates in standard form, places
+on the map, links between people) is derived data, labelled with confidence
+levels, and should be attributed to this site, not to the printed calendars{% if meta.has_ref %} or REF{% endif %}.</p>
+</div>
+ </div>
+</article>
+{% endblock %}

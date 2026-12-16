@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block content %}
+<article class="ms browse2">
+ <div>
+<header class="page-head">
+  <div class="kicker">The record</div>
+  <h1>Browse the corpus</h1>
+  {{ macros.family_tabs('records', 'browse') }}
+</header>
+{#- TEN IDENTICAL CARDS IN ONE RUN. "i want the browse by people/place/etc
+    stuff a bitmore organized since it's getting more complicated now"
+    (2026-08-11).
+
+    Nothing is removed and nothing is added: the same ten doors, gathered under
+    the three questions a reader actually arrives with -- who, where, when --
+    and a fourth for the two that are about the corpus rather than a way into
+    it. A flat list of ten made the reader compare all ten to find the one they
+    wanted; three groups of three means reading one word first.
+
+    The old sentence said "Pivot the same 577,718 entries by king, place,
+    person or family. Every dimension page links into a pre-filtered search."
+    "Pivot" and "dimension page" are our words for our own machinery, and this
+    is the page a first-time visitor is most likely to open. -#}
+<p>The same {{ "{:,}".format(meta.entry_count) }} entries, gathered by who is
+named in them, where and when they were issued, and what they concern.</p>
+<p class="related-row">
+  <a href="/random">Jump to a random entry</a></p>
+
+<h2>Who</h2>
+<ul class="browse-cards">
+  <li><a href="/people"><strong>People</strong></a>
+    {#- "recurring" was false: this is everyone, and 157,174 of them are named
+        in exactly one entry. The figure is also the one /people prints, which
+        this card links to -- it used to show the raw persons total, 75 higher
+        than the page it opened onto. -#}
+    <p>{{ counts.people | count_of('person', 'people') }}, auto-extracted from the entry
+      text; {{ "{:,}".format(counts.people_recurring) }} named in more than one
+      entry.</p></li>
+  <li><a href="/families"><strong>Families</strong></a>
+    <p>Surname groups, each gathering every spelling of one name, with members by generation.</p></li>
+  <li><a href="/titles"><strong>Titles and offices</strong></a>
+    <p>Major one-holder offices (earls, sheriffs, bishops) and who held them.</p></li>
+</ul>
+
+<h2>Where</h2>
+<ul class="browse-cards">
+  <li><a href="/places"><strong>Places</strong></a>
+    <p>{{ counts.places | count_of('place') }} of issue and mention, with a map of geocoded locations.</p></li>
+  <li><a href="/counties"><strong>Counties</strong></a>
+    <p>Historic counties and countries, each with its places, activity and seal traffic.</p></li>
+  <li><a href="/map"><strong>Map</strong></a>
+    <p>{{ counts.mapped | count_of('place') }} with coordinates, drawn where
+    the rolls were issued and what was issued there.</p></li>
+</ul>
+
+<h2>When</h2>
+<ul class="browse-cards">
+  <li><a href="/kings"><strong>Reigns</strong></a>
+    <p>{{ counts.kings }} reigns{% if meta.date_min %}, {{ meta.date_min[:4] }} to {{ meta.date_max[:4] }}{% endif %}. Entry counts, and every volume read, per reign.</p></li>
+  <li><a href="/itinerary"><strong>Itinerary</strong></a>
+    <p>Where the king was, month by month, read off the places his clerks
+    dated the rolls from.</p></li>
+</ul>
+
+<h2>What</h2>
+<ul class="browse-cards">
+  <li><a href="/subjects"><strong>Subjects</strong></a>
+    <p>Themes such as tenure, offences and trade, each with its subjects
+    and their entries.</p></li>
+</ul>
+
+{#- Not ways into the entries but statements about the corpus as a whole, which
+    is why they are not mixed in with the nine above. -#}
+<h2>The corpus itself</h2>
+<ul class="browse-cards">
+  {#- Every other card on this page says how big the thing behind it is. This
+      one described its own contents and named no figure, so the card that
+      answers "what is missing?" was the one card a reader could not size.
+      It matters more here than it did: the front page no longer carries this
+      question at all, and this card and the footer are the two doors to it. -#}
+  {#- The axis a reader already has before they arrive: they know the date
+      of the thing they are chasing. "patent rolls 1327" had no page here. -#}
+  <li><a href="/years"><strong>Years</strong></a>
+    <p>Every year the corpus holds an entry for, reign by reign, and how
+      much of each survives.</p></li>
+  {#- The written page, among the generated ones. It answers the question
+      the search logs show nobody could ask here: what IS a recognisance. -#}
+  <li><a href="/glossary"><strong>Glossary</strong></a>
+    <p>Every kind of act the rolls record, defined in a sentence, with how
+      often each occurs and entries to read.</p></li>
+  <li><a href="/coverage"><strong>Coverage</strong></a>
+    <p>{% if holdings and holdings.series %}{{ holdings.series | length }} series
+    from {{ "{:,}".format(holdings.volumes) }} printed volumes, reign by reign:
+    the years they cover, the
+    {{ "{:,}".format(holdings.years_missing) }} years they do not, and the
+    {{ holdings.not_here }} published volumes still missing.{% else %}Each series
+    reign by reign: the volumes read, the years they cover, and the published
+    volumes still missing.{% endif %}</p></li>
+  {% if not DEMO_MODE %}
+  <li><a href="/viz"><strong>Visualize</strong></a>
+    <p>The corpus in charts: what was issued, when, and under which king.</p></li>
+  {% endif %}
+</ul>
+
+{#- WHERE TO ACTUALLY START.
+
+    Every link above this line leads to another index. That was the whole
+    page: a table of contents for a table of contents, with nothing on it
+    reaching a single person, place, volume or entry. A reader asking "what
+    have you got?" was handed another menu, and a crawler arriving at the
+    most-linked page on the site found no evidence the corpus held anything.
+
+    Named by the corpus rather than chosen: the people the rolls name most
+    often, the places they were issued from most often, and the printed
+    volumes themselves - which now list their own entries, and so are the
+    way in to 584,660 entry pages that nothing used to link. -#}
+{% if start_people or start_places %}
+<h2>Where to start</h2>
+<p class="muted">Not a selection: the people this corpus names most often and
+  the places most of it was issued from.</p>
+
+{% if start_people %}
+<h3>The people named most often</h3>
+<ul class="start-list">
+  {%- for p in start_people %}
+  <li><a href="/person/{{ p['slug'] }}">{{ p['display_name'] or p['canonical_name'] }}</a>
+    <span class="muted">{{ "{:,}".format(p['entry_count'] or 0) }}
+    entr{{ 'y' if (p['entry_count'] or 0) == 1 else 'ies' }}{% if p['y0'] %},
+    {{ p['y0'] }}{% if p['y1'] != p['y0'] %} to {{ p['y1'] }}{% endif %}{% endif %}</span></li>
+  {%- endfor %}
+</ul>
+{% endif %}
+
+{% if start_places %}
+<h3>The places named most often</h3>
+<ul class="start-list">
+  {%- for l in start_places %}
+  <li><a href="/place/{{ l['slug'] }}">{{ l['canonical_name'] }}</a>
+    <span class="muted">{% if l['county'] and l['county'] != l['canonical_name'] %}{{ l['county'] }},
+    {% endif %}{{ "{:,}".format(l['entry_count'] or 0) }}
+    entr{{ 'y' if (l['entry_count'] or 0) == 1 else 'ies' }}</span></li>
+  {%- endfor %}
+</ul>
+{% endif %}
+
+{% if start_volumes %}
+<h3>The printed volumes</h3>
+<p class="muted">The {{ "{:,}".format(start_volumes | length) }} calendars this
+  corpus was read from. Each lists its own entries in the order they are
+  enrolled.</p>
+{%- set ns = namespace(series='') %}
+{%- for v in start_volumes %}
+{%- if v['roll_name'] != ns.series %}
+{%- if not loop.first %}</ul>{% endif %}
+{%- set ns.series = v['roll_name'] %}
+<h4>{{ v['roll_name'] }}</h4>
+<ul class="start-list start-volumes">
+{%- endif %}
+  {#- volumes.title carries the publisher's en-dashes ("John (1199-1214)"),
+      183 of them on this page alone, and the house rule is that a range
+      reads "1199 to 1479". plain_dashes is the filter the other six
+      templates already use for exactly this. -#}
+  <li><a href="/volume/{{ v['volume_code'] }}">{{ (v['title'] or v['volume_code']) | plain_dashes }}</a> {{ macros.language_badge(v['volume_language']) }}</li>
+{%- if loop.last %}</ul>{% endif %}
+{%- endfor %}
+{% endif %}
+{% endif %}
+
+ </div>
+</article>
+{% endblock %}

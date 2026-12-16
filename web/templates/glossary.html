@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{#- EVERY ACT, DEFINED AND COUNTED.
+
+    The only written page on this site that is also a way into the corpus:
+    each row is a definition and a door. It exists because every one of the
+    117 queries this site ranked for over three months was somebody hunting
+    one named person, and none was somebody asking what an act was - there
+    was nothing here to find. -#}
+{% block content %}
+<article class="ms glossary2">
+ <div>
+  <header class="page-head">
+    {{ macros.crumbs([('Help', '/help'), ('Glossary', '')]) }}
+    <div class="kicker">The vocabulary of the rolls</div>
+    <h1>What the acts in the rolls are</h1>
+  </header>
+
+<p>The clerks did not label their entries by kind; they wrote set formulas,
+  and each kind is recognised from its formula. These are the
+  <strong>{{ rows | length }}</strong> labels this corpus gives its entries, each
+  defined in a sentence, with how many of the
+  <strong>{{ "{:,}".format(total) }}</strong> entries counted here carry it.</p>
+
+{#- SAID ONCE, PLAINLY. Everything else on this site is generated from the
+    corpus and the pages say so; these definitions are not, and a reader has
+    a right to know which half of a page is which. -#}
+<p class="muted">The definitions on these pages are standard descriptions,
+  of the kind an editor's introduction gives, written for this site; the
+  numbers beside them are counted from the corpus. Where the two disagree, trust the numbers and
+  <a href="/about">tell us</a>.</p>
+
+<table class="data-table index-stack">
+  <caption class="visually-hidden">Acts recorded in the rolls, with
+    definitions, entry counts and the years each spans</caption>
+  <thead><tr>
+    <th scope="col">Act</th>
+    <th scope="col">What it is</th>
+    <th scope="col" class="fam-n">Entries</th>
+    <th scope="col">Years</th>
+  </tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <th scope="row"><a href="/glossary/{{ r.code }}">{{ r.label }}</a>
+        {%- if r.authority == 'papal' %} <span class="type-tag" title="Granted by the pope, in the registers of papal letters, not a royal act.">papal</span>
+        {%- elif r.authority == 'record' %} <span class="type-tag" title="Not a kind of act: a clerk's note about the roll, or an entry this site could not classify.">record</span>{% endif %}</th>
+      <td class="stack-prose">{{ r.short }}</td>
+      <td class="fam-n" data-label="Entries">{{- "{:,}".format(r.n) if r.n else 'none' -}}</td>
+      <td class="fam-years" data-label="Years">{%- if r.lo and r.hi %}{{ r.lo[:4] }}{% if r.hi[:4] != r.lo[:4] %} to {{ r.hi[:4] }}{% endif %}{% else %}not stated{% endif -%}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<p class="muted">An act marked <strong>papal</strong> was granted by the pope,
+  not the king: it comes from the papal registers. One marked
+  <strong>record</strong> is not a kind of act: a clerk's note about the roll,
+  or an entry this site could not classify.</p>
+
+<p class="related-row">
+  <a href="/document-types">The record series these acts are enrolled in →</a></p>
+ </div>
+</article>
+{% endblock %}

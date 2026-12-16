@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-head">
+  <div class="kicker">Admin</div>
+  <h1>The curation queue</h1>
+</header>
+<p class="lead">Every pass that makes a judgement writes it here as a proposal.
+Nothing acts on a proposal. This is where a person rules on them.</p>
+
+{% if localhost_mode %}
+<p class="fixture-banner">ADMIN_TOKEN is not set, so these pages answer only
+requests from 127.0.0.1.</p>
+{% endif %}
+
+<div class="counts-bar">
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(waiting) }}</span><span class="count-label">Rows waiting</span></div>
+  <div class="count-cell"><span class="count-num">{{ "{:,}".format(settled) }}</span><span class="count-label">Rows decided</span></div>
+  <div class="count-cell"><span class="count-num">{{ files | length }}</span><span class="count-label">Files</span></div>
+</div>
+
+<p class="muted">Reading <code>{{ aalt_dir }}</code>. Deciding as
+<strong>{{ who }}</strong>, which is what goes into <code>decided_by</code>.
+Change it on any file page. A row's key is never reused once written
+(<code>etl.io.upsert_decision_csv</code>), so this second number only grows:
+nothing counted here can later un-decide itself.</p>
+
+<p class="prose">Files below are ordered by what deciding them is worth: the
+ones a decision actually changes something on come first, biggest stake
+first within that. A file with no honest number to give (no applier files
+mostly do not have one) falls back to its row count rather than a made-up
+one.</p>
+
+{% for f in files if f.spec.banner %}
+<p class="fixture-banner"><a href="{{ f.href }}"><strong>{{ f.spec.title }}</strong></a>:
+  {{ f.spec.banner }}</p>
+{% endfor %}
+
+<table class="data-table">
+  <caption class="visually-hidden">Decision files, what a decision does, how many rows wait, and what is at stake</caption>
+  <thead><tr>
+    <th scope="col">File</th>
+    <th scope="col">Waiting</th>
+    <th scope="col">Settled</th>
+    <th scope="col">At stake</th>
+    <th scope="col">What a decision does</th>
+  </tr></thead>
+  <tbody>
+  {% for f in files %}
+    <tr>
+      <td>
+        <a href="{{ f.href }}"><strong>{{ f.spec.title }}</strong></a><br>
+        <span class="muted">{{ f.spec.filename }}</span>
+      </td>
+      <td class="count-cell">{{ "{:,}".format(f.open) }}</td>
+      <td class="count-cell">{% if f.settled %}{{ "{:,}".format(f.settled) }}
+        <span class="muted">of {{ "{:,}".format(f.total) }}</span>{% else %}none{% endif %}</td>
+      <td class="count-cell">{% if f.spec.impact_label and f.impact %}{{ "{:,}".format(f.impact) }}
+        <span class="muted">{{ f.spec.impact_label }}</span>{% else %}<span class="muted">no number to give</span>{% endif %}</td>
+      <td class="note-cell">
+        {% if f.spec.inert %}<span class="badge badge-uncertain">no applier</span>{% else %}<span class="badge badge-exact">acts</span>{% endif %}
+        {{ f.spec.acts }}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>What "no applier" means</h2>
+<p class="prose">A row marked <em>acts</em> is read by a pass that will do
+something with your decision, and the file page says exactly what. A row marked
+<em>no applier</em> is read by nothing today: confirming it records that a
+person has ruled on it, and that is all it does. Both are worth doing, and
+they are not the same thing, so the pages never let one look like the other.</p>
+
+<h2>Files here that are not decisions</h2>
+<ul class="mini-list">
+  {% for name, why in not_decisions %}
+  <li><code>{{ name }}</code>: {{ why }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}
