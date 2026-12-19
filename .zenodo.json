@@ -1,0 +1,28 @@
+{
+  "title": "Reading the Rolls",
+  "upload_type": "software",
+  "description": "<p>Reading the Rolls is the source code of <a href=\"https://readingtherolls.com\">readingtherolls.com</a>, a free public research website for the printed calendars of medieval England's royal records: the Patent, Close and Fine Rolls, the Charter and Liberate Rolls, the Papal Registers and the Inquisitions, 1199 to 1509.</p><p>The calendars are machine read from public domain scans. Every entry links back to the scanned page it came from and carries a citation. The site makes the entries searchable by name, place and date, and links the people named in them, so that women and ordinary people who appear only a few times in the records can be found and followed.</p><p>This repository holds the pipeline that reads the volumes and builds the corpus, and the web application that serves it. The corpus itself is not included.</p>",
+  "creators": [
+    {
+      "name": "Factor, Creagh",
+      "orcid": "0009-0005-8151-3936",
+      "affiliation": "New College, University of Oxford"
+    }
+  ],
+  "license": "agpl-3.0-only",
+  "language": "eng",
+  "keywords": [
+    "medieval England",
+    "chancery rolls",
+    "patent rolls",
+    "close rolls",
+    "fine rolls",
+    "calendars of the rolls",
+    "prosopography",
+    "digital humanities",
+    "OCR",
+    "women's history",
+    "legal history",
+    "historical records"
+  ]
+}
