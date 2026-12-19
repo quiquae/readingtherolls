@@ -1,10 +1,27 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
+type: software
 title: "Reading the Rolls"
+abstract: >-
+  Source code of readingtherolls.com, a free public research website for the
+  printed calendars of medieval England's royal records (the Patent, Close and
+  Fine Rolls, the Charter and Liberate Rolls, the Papal Registers and the
+  Inquisitions, 1199 to 1509), machine read from public domain scans, with
+  every entry linked to the scanned page it came from.
 authors:
   - family-names: "Factor"
     given-names: "Creagh"
+    orcid: "https://orcid.org/0009-0005-8151-3936"
+    affiliation: "New College, University of Oxford"
 url: "https://readingtherolls.com"
 repository-code: "https://github.com/quiquae/readingtherolls"
 license: AGPL-3.0-only
+keywords:
+  - medieval England
+  - chancery rolls
+  - patent rolls
+  - close rolls
+  - prosopography
+  - digital humanities
+  - women's history
 date-released: 2026-12-16
