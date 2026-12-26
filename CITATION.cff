@@ -13,6 +13,11 @@ authors:
     given-names: "Creagh"
     orcid: "https://orcid.org/0009-0005-8151-3936"
     affiliation: "New College, University of Oxford"
+doi: 10.5281/zenodo.25670121
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25670121
+    description: "Concept DOI for all versions on Zenodo"
 url: "https://readingtherolls.com"
 repository-code: "https://github.com/quiquae/readingtherolls"
 license: AGPL-3.0-only
@@ -24,4 +29,5 @@ keywords:
   - prosopography
   - digital humanities
   - women's history
-date-released: 2026-12-16
+version: 1.0.0
+date-released: 2026-12-26
