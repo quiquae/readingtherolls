@@ -5,7 +5,7 @@
 A free, public research website, **readingtherolls.com**, that makes the
 printed calendars of medieval England's royal records (the Patent, Close and
 Fine Rolls, Charter and Liberate Rolls, Papal Registers and Inquisitions,
-1199–1509)
+1198–1509)
 searchable, filterable, and visualizable. The earliest volumes are not
 calendars but the full Latin editions, read by `etl/aalt/parse_latin.py`. The
 public site is built from public-domain Internet Archive scans read by machine,
