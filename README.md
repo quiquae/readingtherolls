@@ -87,5 +87,6 @@ service, you must publish your source code under the same licence.
 The corpus database, the OCR output and the source data are not part of this
 repository and are not covered by this licence.
 
-Reading the Rolls was built by Creagh Factor. If you use it, please cite it
-(see `CITATION.cff`).
+Reading the Rolls was built by Creagh Factor
+([ORCID 0009-0005-8151-3936](https://orcid.org/0009-0005-8151-3936)). If you
+use it, please cite it (see `CITATION.cff`).
