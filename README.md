@@ -1,5 +1,7 @@
 # Reading the Rolls
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25670121.svg)](https://doi.org/10.5281/zenodo.25670121)
+
 A free, public research website, **readingtherolls.com**, that makes the
 printed calendars of medieval England's royal records (the Patent, Close and
 Fine Rolls, Charter and Liberate Rolls, Papal Registers and Inquisitions,
@@ -88,4 +90,5 @@ The corpus database, the OCR output and the source data are not part of this
 repository and are not covered by this licence.
 
 Reading the Rolls was built by Creagh Factor. If you use it, please cite it
+with its DOI, [10.5281/zenodo.25670121](https://doi.org/10.5281/zenodo.25670121)
 (see `CITATION.cff`).
