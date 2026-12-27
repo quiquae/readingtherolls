@@ -180,21 +180,24 @@ class TestTheDatasetRecordIsWhereTheEvidenceIs:
         t = self._types(client, "/volume/patent/edw1_vol1")
         assert "PublicationVolume" in t and "Dataset" in t, t
 
-    def test_no_licence_is_claimed_where_none_was_granted(self, client):
-        """The licence field is the one that could grant a permission that
-        is not ours. It is asserted only for a volume read from a
-        public-domain scan, and the fixture's volumes carry no `ia` source,
-        so no licence may appear on this page."""
+    @pytest.mark.parametrize(
+        "path", ("/", "/coverage", "/volume/patent/edw1_vol1"))
+    def test_no_licence_is_claimed_where_none_was_granted(self, client, path):
+        """The licence field is the one that grants a permission. All three
+        records said CC BY 4.0 until 2026-12-27, and the owner had granted
+        nothing of the kind: "i want to have more rights over my site than
+        CC BY 4.0". Until a licence is chosen, none is claimed."""
         import json
+        seen = 0
         for blk in re.findall(
                 r"(?s)application/ld\+json[^>]*>(.*?)</script>",
-                client.get("/volume/patent/edw1_vol1").text):
+                client.get(path).text):
             obj = json.loads(blk)
             for o in (obj if isinstance(obj, list) else [obj]):
                 if o.get("@type") == "Dataset":
-                    assert "license" not in o, (
-                        "a licence is claimed for a volume whose text did "
-                        "not come from a public-domain scan")
+                    seen += 1
+                    assert "license" not in o, (path, o["license"])
+        assert seen, f"{path} carries no Dataset record: nothing was checked"
 
 
 class TestTheShardIsCheapBeforeItsCacheExists:

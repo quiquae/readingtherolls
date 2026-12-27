@@ -18,7 +18,7 @@ pip install --quiet --disable-pip-version-check -r requirements.txt
 # 2) database: prefer data/rolls.db (full corpus); otherwise build the fixture
 if [ -z "${ROLLS_DB:-}" ] && [ ! -f data/rolls.db ] && [ ! -f data/fixture.db ]; then
   echo "No corpus DB found — building development fixture (data/fixture.db)…"
-  python web/scripts/make_fixture_db.py
+  python -m web.scripts.make_fixture_db
 fi
 
 # 3) vendor Chart.js + MapLibre GL (no Node needed at runtime; npm preferred,
