@@ -285,7 +285,6 @@ def website_jsonld(base: str, site_name: str, description: str,
         "name": f"{site_name}: the calendared records of medieval England",
         "description": description,
         "url": base + "/",
-        "license": "https://creativecommons.org/licenses/by/4.0/",
         "isAccessibleForFree": True,
         # The home page is the first Dataset Google reads, and it credited
         # nobody at all.
@@ -407,8 +406,7 @@ def volume_jsonld(base: str, v, n_entries: int = 0) -> dict:
 
 
 def volume_dataset_jsonld(base: str, v, n_entries: int = 0,
-                          ia_identifier: str | None = None,
-                          license_url: str | None = None) -> dict | None:
+                          ia_identifier: str | None = None) -> dict | None:
     """What this site READ OUT OF a printed volume, as a dataset.
 
     Beside volume_jsonld, not instead of it, and the pairing is the point: a
@@ -425,11 +423,10 @@ def volume_dataset_jsonld(base: str, v, n_entries: int = 0,
     advertising on its home page only.
 
     Nothing is asserted that the volumes table cannot support: no publisher,
-    no publication date, no page count. `license_url` is passed by the
-    caller rather than assumed, because a volume read from a public-domain
-    Internet Archive scan and a volume under a licence are not the same
-    claim, and this is exactly the sort of field that would otherwise state
-    a permission nobody granted.
+    no publication date, no page count. And no licence, here or on the two
+    corpus records: until 2026-12-27 all three told search engines that the
+    data was CC BY 4.0, which no page said and the owner had not granted ("i
+    want to have more rights over my site than CC BY 4.0").
     """
     if not n_entries:
         # A dataset with nothing in it is not a dataset. Better silent than
@@ -465,8 +462,6 @@ def volume_dataset_jsonld(base: str, v, n_entries: int = 0,
     if "roll_name" in keys and v["roll_name"]:
         d["keywords"] = ["medieval England", v["roll_name"], "royal chancery",
                          "calendar rolls", "digital humanities"]
-    if license_url:
-        d["license"] = license_url
     if ia_identifier:
         # The scan this was read from: provenance a reader (or a reviewer)
         # can follow back to the page image.
@@ -497,7 +492,6 @@ def corpus_dataset_jsonld(base: str, meta: dict, n_volumes: int = 0,
         "inLanguage": "en",
         "creator": _creator(),
         "publisher": _publisher(base),
-        "license": "https://creativecommons.org/licenses/by/4.0/",
         "keywords": ["medieval England", "Patent Rolls", "Close Rolls",
                      "Fine Rolls", "Charter Rolls", "royal chancery",
                      "prosopography", "digital humanities"],
