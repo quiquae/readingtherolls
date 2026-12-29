@@ -1290,27 +1290,11 @@ def register(app, ctx) -> None:
                 # out of it is a dataset. Dataset is also one of only two
                 # types here Google renders at all, and the one that feeds
                 # Google Dataset Search.
-                #
-                # The licence is asserted ONLY for a volume read from a
-                # public-domain Internet Archive scan. Where the text came
-                # from elsewhere no licence is claimed, because this is
-                # precisely the field that would otherwise grant a
-                # permission that is not ours to grant.
                 "jsonld": [
                     seo.volume_jsonld(settings.site_base_url, v, n_entries),
                     seo.volume_dataset_jsonld(
                         settings.site_base_url, v, n_entries,
-                        ia_identifier=(ocr or {}).get("identifier"),
-                        # Gated on the Archive IDENTIFIER, not on `ocr`. The
-                        # comment above has always said the licence is asserted
-                        # only for a public-domain Archive scan; `if ocr` made
-                        # it assert one for anything machine-read, which is how
-                        # fifteen volumes from the Iowa project came to carry a
-                        # CC-BY-4.0 claim that was never ours to make.
-                        license_url=(
-                            "https://creativecommons.org/licenses/by/4.0/"
-                            if (ocr or {}).get("identifier")
-                            and not settings.text_restricted else None)),
+                        ia_identifier=(ocr or {}).get("identifier")),
                     seo.breadcrumb_jsonld(settings.site_base_url, (
                         ("Browse", "/browse"),
                         (v["king_name"] or "Reign", f"/king/{v['king_code']}"),

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Build a development fixture DB (data/fixture.db) from the real REF CSV.
+"""Build a development fixture DB (data/fixture.db).
 
-Loads ~3,000 real entries sampled evenly across REF/patent_rolls_database2.csv
-into the schema defined by db/schema_sqlite.sql, with:
+The source CSV is not part of this repository. Without it this writes the
+five entries the tests are built on (web/tests/conftest.py), which is
+enough to start the site and open its pages. With it, this loads ~3,000 real
+entries sampled evenly across REF/patent_rolls_database2.csv into the schema
+defined by db/schema_sqlite.sql, with:
   - proxy hosts rewritten to reference.example.org (proxy kept only in
     source_proxy_url, which the app never renders);
   - rows with king='NaT' skipped;
@@ -13,7 +16,7 @@ into the schema defined by db/schema_sqlite.sql, with:
   - meta rows (build_date, entry_count, date range, corpus=fixture,
     data_report) for provenance display.
 
-Usage:  python3 web/scripts/make_fixture_db.py [--csv PATH] [--out PATH] [--target 3000]
+Usage:  python3 -m web.scripts.make_fixture_db [--csv PATH] [--out PATH] [--target 3000]
 """
 from __future__ import annotations
 
@@ -113,16 +116,41 @@ def clean_feast(h: str | None) -> str | None:
     return h if FEAST_RE.match(h) else None
 
 
+def build_sample(out_path: Path) -> int:
+    """The tests' own five entries, for a checkout with no source CSV."""
+    from etl.enrich import enrich
+    from web.tests.conftest import build_test_db
+    with tempfile.TemporaryDirectory(prefix="rolls_fixture_") as tmp:
+        tmp_db = Path(tmp) / "fixture.db"
+        build_test_db(tmp_db)
+        conn = sqlite3.connect(str(tmp_db))
+        conn.row_factory = sqlite3.Row
+        enrich(conn, quiet=True)
+        n = conn.execute("SELECT COUNT(*) FROM entries").fetchone()[0]
+        conn.commit()
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        conn.execute("PRAGMA journal_mode = DELETE")  # single portable file
+        conn.close()
+        shutil.copyfile(str(tmp_db), str(out_path))
+    print(f"sample built: {out_path} ({n} entries from the tests; the source"
+          " CSV is not part of this repository)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--csv", default=str(REPO_ROOT / "REF" / "patent_rolls_database2.csv"))
+    ap.add_argument("--csv", help="default: REF/patent_rolls_database2.csv")
     ap.add_argument("--out", default=str(REPO_ROOT / "data" / "fixture.db"))
     ap.add_argument("--target", type=int, default=3000)
     args = ap.parse_args()
 
-    csv_path = Path(args.csv)
+    csv_path = Path(args.csv or REPO_ROOT / "REF" / "patent_rolls_database2.csv")
     out_path = Path(args.out)
+    if args.csv and not csv_path.exists():
+        ap.error(f"no such file: {csv_path}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    if not csv_path.exists():
+        return build_sample(out_path)
 
     # Build in a local temp dir (WAL needs shared-memory files, which some
     # mounted filesystems lack), then move into place.

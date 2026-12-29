@@ -19,7 +19,7 @@ Node at runtime, no login system.
 
 | Var | Default | Purpose |
 |---|---|---|
-| `ROLLS_DB` | `data/rolls.db` if present, else `data/fixture.db` | SQLite corpus path |
+| `ROLLS_DB` | `data/rolls_current.db`, then `data/rolls.db`, else `data/fixture.db` | SQLite corpus path |
 | `APP_SECRET` | random per process | signs the flag-form timestamp; salts IP hashes. Set it in production so tokens survive restarts. |
 | `ADMIN_TOKEN` | unset | guards `/admin/flags`; when unset, admin only answers 127.0.0.1 |
 | `SITE_BASE_URL` | `http://127.0.0.1:8000` | absolute URLs in sitemap + citations |
@@ -30,7 +30,9 @@ The ETL pipeline writes `data/rolls.db` using the same schema. Once it exists
 (or `ROLLS_DB` points at it), the app uses it automatically and the amber
 "Development sample" banner disappears (the banner shows when the meta table
 has `corpus=fixture` or the DB file is named `fixture.db`). To rebuild the
-fixture: `python3 web/scripts/make_fixture_db.py [--target 3000]`.
+fixture: `python3 -m web.scripts.make_fixture_db`. With the source CSV, which is
+not in this repository, it samples real entries; without it, it writes the
+tests' five.
 
 ## Routes
 
