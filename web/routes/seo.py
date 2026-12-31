@@ -29,6 +29,15 @@ def register(app, ctx) -> None:
 
     # ---------- robots / sitemap / health -----------------------------------------
 
+    @app.get("/funding.json")
+    def funding_manifest():
+        """funding.json v1.1.1 manifest for FLOSS/fund."""
+        from pathlib import Path
+        f = Path(__file__).resolve().parent.parent / "static" / "funding.json"
+        if not f.is_file():
+            raise HTTPException(status_code=404, detail="No funding manifest.")
+        return Response(f.read_text(encoding="utf-8"), media_type="application/json")
+
     @app.get("/.well-known/api-catalog")
     def api_catalog():
         """RFC 9727: where this site's read-only JSON API lives, for a client
