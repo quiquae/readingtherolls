@@ -1,0 +1,67 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+  "version": "v1.1.1",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "Creagh Factor",
+    "email": "help@readingtherolls.com",
+    "description": "I’m an interdisciplinary creative technologist and researcher at New College, Oxford. I built Reading the Rolls alone, from OCR to entity resolution to the public site, and checked it against British History Online as a held-out test.",
+    "webpageUrl": {
+      "url": "https://readingtherolls.com"
+    }
+  },
+  "projects": [
+    {
+      "guid": "reading-the-rolls",
+      "name": "Reading the Rolls",
+      "description": "England's royal records name thousands of people who left little other trace: widows claiming dower, servants and labourers, petitioners and complainants, pardoned felons, women ravished or abducted. The printed calendars make them hard to find. Reading the Rolls makes 595,554 entries across eight printed series from 1198 to 1509 searchable and links nearly 300,000 people. The public repository contains the code for processing the calendars and running the site. Its licence covers the code only.",
+      "webpageUrl": {
+        "url": "https://readingtherolls.com"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/quiquae/readingtherolls",
+        "wellKnown": "https://raw.githubusercontent.com/quiquae/readingtherolls/main/.well-known/funding-manifest-urls"
+      },
+      "licenses": [
+        "spdx:AGPL-3.0-only"
+      ],
+      "tags": [
+        "data",
+        "database",
+        "knowledge",
+        "information-management",
+        "maps",
+        "data-visualization",
+        "artificial-intelligence",
+        "machine-learning",
+        "web-development",
+        "education"
+      ]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "bank-transfer",
+        "type": "bank",
+        "address": "",
+        "description": "Bank transfer. Details on request by email."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "maintenance",
+        "status": "active",
+        "name": "Maintain Reading the Rolls for one year",
+        "description": "Keep the search site online and the public code usable. I would document how to run it on a small sample, add regression tests for name matching and fix errors reported by readers. The request covers maintenance time, hosting, storage and processing.",
+        "amount": 10000,
+        "currency": "USD",
+        "frequency": "yearly",
+        "channels": [
+          "bank-transfer"
+        ]
+      }
+    ]
+  }
+}
